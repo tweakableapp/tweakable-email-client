@@ -1,0 +1,30 @@
+{
+  "slug": "tweakable-email-client",
+  "targetKit": {
+    "slug": "tweakable-desktop",
+    "majorVersion": "1"
+  },
+  "name": "Tweakable Email Client",
+  "shortName": "Email Client",
+  "description": "Mail client",
+  "version": "1.0.125",
+  "icon": "assets/taskbar-icon.png",
+  "fileExtensions": ["eml"],
+  "urlSchemes": ["mailto"],
+  "dataDump": {
+    "skipTables": ["messages", "attachments", "folders"]
+  },
+  "build": {
+    "command": "npm run build"
+  },
+  "server": {
+    "entry": "build/index.js"
+  },
+  "dev": {
+    "command": "vite dev"
+  },
+  "licensing": {
+    "paid": true,
+    "proSince": "2026-10-22"
+  }
+}

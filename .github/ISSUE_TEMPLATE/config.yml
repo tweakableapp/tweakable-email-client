@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A question
+    url: https://github.com/tweakableapp/tweakable-email-client/discussions
+    about: Ask in Discussions, not in an issue.
+  - name: The documentation
+    url: https://tweakable.app/kits/tweakable-desktop/apps/tweakable-email-client
+    about: The guide on the Tweakable website.
+  - name: A security problem
+    url: https://github.com/tweakableapp/tweakable-email-client/security/policy
+    about: Report it privately, never in a public issue.
