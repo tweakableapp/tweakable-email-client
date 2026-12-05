@@ -226,6 +226,86 @@ test('zooms the compose body (buttons, Ctrl+wheel, kept for the next window)', a
   await expect(pct).toHaveText('100%');
 });
 
+/**
+ * The plain text a copy of the whole compose body puts on the clipboard (the
+ * copy event Squire handles, with a clipboard the test reads back).
+ */
+async function copyComposeBody(page: Page): Promise<string> {
+  return page.locator('.surface').evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const data = new DataTransfer();
+    el.dispatchEvent(
+      new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+    return data.getData('text/plain');
+  });
+}
+
+test('keeps line breaks in the compose body through paste and copy', async ({ page }) => {
+  await page.goto('/compose');
+  const surface = page.locator('.surface');
+  await surface.click();
+
+  // Pasted HTML whose lines are newlines in a `white-space: pre-wrap` style
+  // (what many programs copy): two lines, not one.
+  await surface.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Kind regards\nhttps://example.com');
+    data.setData(
+      'text/html',
+      '<div style="white-space: pre-wrap;"><span>Kind regards</span>\n<span>https://example.com</span></div>',
+    );
+    el.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  await expect
+    .poll(() => surface.evaluate((el) => (el as HTMLElement).innerText.trim()))
+    .toBe('Kind regards\nhttps://example.com');
+  expect(await copyComposeBody(page)).toBe('Kind regards\nhttps://example.com');
+
+  // A line break or a space that stands alone between two pieces of text is
+  // kept by the copy (Squire's own copy dropped it).
+  await surface.evaluate((el) => {
+    el.innerHTML =
+      '<div style="white-space: pre-wrap;"><span>Kind regards</span>\n<span>https://example.com</span></div>' +
+      '<div><b>Jane</b> <i>Doe</i></div><div><br></div><div>Last line<br></div>';
+  });
+  expect(await copyComposeBody(page)).toBe(
+    'Kind regards\nhttps://example.com\nJane Doe\n\nLast line',
+  );
+});
+
+test('Shift+Enter at the end of a line shows the new line at once', async ({ page }) => {
+  await page.goto('/compose');
+  const surface = page.locator('.surface');
+  await surface.click();
+  await page.keyboard.type('Hello');
+  const linesHeight = () =>
+    surface.evaluate((el) => el.firstElementChild!.getBoundingClientRect().height);
+  const oneLine = await linesHeight();
+
+  // One press: the new line shows at once (the block grows a line).
+  await page.keyboard.press('Shift+Enter');
+  expect(await linesHeight()).toBeGreaterThan(oneLine * 1.5);
+  await page.keyboard.type('x');
+  await expect
+    .poll(() => surface.evaluate((el) => (el as HTMLElement).innerText.trim()))
+    .toBe('Hello\nx');
+
+  // Two presses: one empty line between.
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('y');
+  await expect
+    .poll(() => surface.evaluate((el) => (el as HTMLElement).innerText.trim()))
+    .toBe('Hello\nx\n\ny');
+});
+
 test('Settings > Open with: "Make it my default email app" asks the core', async ({ page }) => {
   // A stand-in for the preload bridge (a browser has no core): another app
   // is the default until the button asks for it.

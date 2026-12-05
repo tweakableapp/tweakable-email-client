@@ -46,6 +46,7 @@
   import { appearancePrefs, followAppearancePrefs } from '$lib/client/appearancePrefs.svelte';
   import EmojiModal from '$lib/client/EmojiModal.svelte';
   import { proxifyRemoteImages, restoreRemoteImages } from '$lib/client/messageHtml';
+  import { htmlToPlainText, keepPreservedNewlines, showNewLine } from '$lib/client/composeText';
 
   const context = getAppContext();
 
@@ -167,10 +168,12 @@
    * handlers / unknown protocols but keeps the formatting tags and inline
    * styles an email body relies on.
    * Allowed remote images are pointed at the image proxy here, so it covers
-   * every way in.
+   * every way in, and the newlines a `white-space: pre*` style shows become
+   * <br>s (composeText.ts), or Squire would join those lines.
    */
   function sanitizeToDOMFragment(dirty: string): DocumentFragment {
     const fragment = DOMPurify.sanitize(dirty, { RETURN_DOM_FRAGMENT: true });
+    keepPreservedNewlines(fragment);
     if (allowRemote) proxifyRemoteImages(fragment);
     return fragment;
   }
@@ -415,11 +418,22 @@
     editor = new Squire(root, {
       blockTag: 'DIV',
       sanitizeToDOMFragment,
+      // A copy's plain text keeps every line break shown (composeText.ts).
+      toPlainText: (html: string) => htmlToPlainText(html),
       tagAttributes: {
         code: { style: CODE_STYLE },
         pre: { style: PRE_STYLE },
         a: { style: LINK_STYLE },
       },
+    });
+    // Shift+Enter: a line break inside the line's block (Enter starts a new
+    // block; both look the same, the body has no space between blocks).
+    // At the end of a line Squire's lone <br> shows nothing: showNewLine
+    // makes the new line show (composeText.ts).
+    editor.setKeyHandler('Shift-Enter', (self, event, range) => {
+      event.preventDefault();
+      self.splitBlock(true, range);
+      showNewLine(self);
     });
     adaptImageResizerToZoom(editor);
     void loadZoom();

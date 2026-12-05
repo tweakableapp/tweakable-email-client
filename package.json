@@ -1,6 +1,6 @@
 {
   "name": "tweakable-email-client",
-  "version": "1.0.125",
+  "version": "1.0.129",
   "private": true,
   "type": "module",
   "description": "Tweakable Email Client: a malleable Tweakable email client (IMAP/SMTP, unified inbox, RSS feeds) - a full-stack SvelteKit app with its own Node backend + SQLite database, and its own Electron main process.",
