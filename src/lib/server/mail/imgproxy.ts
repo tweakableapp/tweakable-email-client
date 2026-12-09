@@ -10,11 +10,11 @@
 // rewrites each remote image URL to this proxy, which fetches the bytes
 // SERVER-SIDE with browser-like headers (incl. a same-site Referer - the header
 // that defeats the hotlink 403). A bot filter can refuse that very request (a
-// Chrome User-Agent over Node's non-Chrome TLS handshake looks like a bot), so
-// a 403 is retried once with an honest User-Agent. Only reachable for an
-// allowed sender: an
-// un-allowed message's images are never rewritten, and the frame's CSP lists
-// only this proxy. Bytes never touch the database.
+// Chrome User-Agent over Node's non-Chrome TLS handshake looks like a bot):
+// with a 403, or with a 200 HTML challenge page in place of the image - both
+// are retried once with an honest User-Agent. Only reachable for an allowed
+// sender: an un-allowed message's images are never rewritten, and the frame's
+// CSP lists only this proxy. Bytes never touch the database.
 //
 // Guards: http(s) only, no loopback / private / link-local host (an allowed
 // sender must not turn it into a probe of the local network or a cloud metadata
@@ -160,9 +160,18 @@ async function request(url: URL, userAgent: string): Promise<Response> {
 }
 
 /**
+ * Whether a response is an HTML page - for an image URL, a bot filter's
+ * challenge page served with a 200 (a CDN's "Client Challenge" page in place
+ * of a newsletter's logo).
+ */
+function isHtml(res: Response): boolean {
+  return /^text\/html\b/i.test(res.headers.get('content-type') ?? '');
+}
+
+/**
  * Fetch one remote image server-side: [bytes, the image MIME type]. Throws a
- * ProxyError. A 403 is retried once with an honest User-Agent (see
- * APP_USER_AGENT).
+ * ProxyError. A 403, or an HTML page in place of the image, is retried once
+ * with an honest User-Agent (see APP_USER_AGENT).
  */
 export async function fetchImage(target: string): Promise<[Buffer, string]> {
   let url: URL;
@@ -176,7 +185,7 @@ export async function fetchImage(target: string): Promise<[Buffer, string]> {
   }
   if (isBlockedHost(url.hostname)) throw new ProxyError(403, `blocked host: ${url.hostname}`);
   let res = await request(url, BROWSER_USER_AGENT);
-  if (res.status === 403) {
+  if (res.status === 403 || isHtml(res)) {
     await res.body?.cancel();
     res = await request(url, APP_USER_AGENT);
   }

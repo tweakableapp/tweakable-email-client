@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Tweakable
 // Copyright (c) Tweakable - https://tweakable.app/license
 //==============================================================================
-// imgproxy.test.ts - the image proxy's fetch: the 403 retry with an honest
-// User-Agent (a bot filter that blocks the browser-like first try).
+// imgproxy.test.ts - the image proxy's fetch: the retry with an honest
+// User-Agent (a bot filter that blocks the browser-like first try with a 403
+// or an HTML challenge page).
 //==============================================================================
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -50,6 +51,28 @@ describe('fetchImage', () => {
     expect(mock).toHaveBeenCalledTimes(2);
     expect(userAgentOf(mock, 0)).toContain('Chrome/');
     expect(userAgentOf(mock, 1)).not.toContain('Chrome/');
+  });
+
+  it('retries an HTML challenge page served with a 200', async () => {
+    const mock = stubFetch(
+      new Response('<!doctype html><title>Client Challenge</title>', {
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
+      new Response(PNG, { headers: { 'content-type': 'image/png' } }),
+    );
+    const [, type] = await fetchImage('https://example.com/img/email/logo.gif');
+    expect(type).toBe('image/png');
+    expect(mock).toHaveBeenCalledTimes(2);
+    expect(userAgentOf(mock, 1)).not.toContain('Chrome/');
+  });
+
+  it('refuses an HTML page that the retry still serves', async () => {
+    const html = () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } });
+    const mock = stubFetch(html(), html());
+    const err = await fetchImage('https://example.com/page.png').catch((e) => e);
+    expect(err).toBeInstanceOf(ProxyError);
+    expect(err.status).toBe(415);
+    expect(mock).toHaveBeenCalledTimes(2);
   });
 
   it('gives up with the status when the retry is refused too', async () => {
