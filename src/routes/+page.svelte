@@ -52,6 +52,7 @@ hears what it pushes through `listen`
   import { parseMailto } from '$lib/client/mailtoLink';
   import ErrorModal from '$lib/client/ErrorModal.svelte';
   import ReadingPane from '$lib/client/ReadingPane.svelte';
+  import { pointerOverFrameIn } from '$lib/client/frameHover';
   import MessageList from '$lib/client/MessageList.svelte';
   import { SORT_KEYS, type SortKey, type ListRow } from '$lib/client/messageList';
   import FeedsView from '$lib/client/FeedsView.svelte';
@@ -136,7 +137,7 @@ hears what it pushes through `listen`
   let msgZoom = $state(1);
   /**
    * The reading pane's body element, reported by <ReadingPane onbodyel> -
-   * onCtrlWheel / onMsgWheel's "was this over the reading pane" hit-test.
+   * onCtrlWheel / onMsgWheel's "was this over the reading pane" test.
    */
   let readBodyEl = $state<HTMLElement | null>(null);
   /**
@@ -184,25 +185,23 @@ hears what it pushes through `listen`
   /**
    * Ctrl+wheel over the sealed message frame. A wheel over the frame never
    * reaches this document, so the app's main process catches the zoom gesture
-   * (Electron's zoom-changed, electron/email-client.cjs) and forwards it with
-   * the pointer position in this page's CSS pixels as `app://ctrl-wheel`. This
-   * hit-test decides what it meant: over the reading pane it zooms the MESSAGE,
-   * anywhere else the whole app window (as Ctrl+wheel elsewhere does).
+   * (Electron's zoom-changed, electron/email-client.cjs) and forwards its
+   * direction as `app://ctrl-wheel` - no position: native Wayland gives the
+   * main process neither the pointer's nor the window's. The frame the pointer
+   * entered (frameHover.ts) decides what it meant: in the reading pane it zooms
+   * the MESSAGE, anywhere else the whole app window (as Ctrl+wheel elsewhere
+   * does).
    */
-  function onCtrlWheel(p: { x: number; y: number; dir: number }) {
+  function onCtrlWheel(p: { dir: number }) {
     const dir = p.dir < 0 ? -1 : 1; // -1 = zoom in, like a negative deltaY
     // The .eml viewer sits over everything: over its message, it zooms that.
-    if (emlFiles.length && emlViewerRef?.wheelZoom(p)) return;
-    const within = (el: HTMLElement | null) => {
-      const r = el?.getBoundingClientRect();
-      return !!r && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
-    };
-    if (selectedMessage && within(readBodyEl)) {
+    if (emlFiles.length && emlViewerRef?.wheelZoom(dir)) return;
+    if (selectedMessage && pointerOverFrameIn(readBodyEl)) {
       if (dir < 0) msgZoomIn();
       else msgZoomOut();
       return;
     }
-    if (viewMode === 'feed' && within(feedBodyEl)) {
+    if (viewMode === 'feed' && pointerOverFrameIn(feedBodyEl)) {
       if (dir < 0) feedZoomIn();
       else feedZoomOut();
       return;
@@ -433,8 +432,7 @@ hears what it pushes through `listen`
    */
   let emlFiles = $state<EmlFile[]>([]);
   let emlViewerRef = $state<
-    | { openFind: () => void; wheelZoom: (p: { x: number; y: number; dir: number }) => boolean }
-    | undefined
+    { openFind: () => void; wheelZoom: (dir: number) => boolean } | undefined
   >();
 
   /**
@@ -2589,7 +2587,7 @@ hears what it pushes through `listen`
     const unlisten: Array<() => void> = [];
     // Ctrl+wheel over the message frame, caught by the main process (see
     // onCtrlWheel).
-    unlisten.push(listen<{ x: number; y: number; dir: number }>('app://ctrl-wheel', onCtrlWheel));
+    unlisten.push(listen<{ dir: number }>('app://ctrl-wheel', onCtrlWheel));
     // Ctrl+F while the focus is inside the message frame (a separate document
     // this one never hears from) - the main process catches the key. Nothing to
     // search without an open message.

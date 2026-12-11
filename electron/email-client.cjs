@@ -34,7 +34,6 @@ const {
   nativeImage,
   nativeTheme,
   safeStorage,
-  screen,
   shell,
 } = require('electron');
 /**
@@ -247,8 +246,8 @@ function createEmailClient({
   //   - Ctrl/Cmd+P wherever the focus is (main window) -> 'print' (print the
   //     selected message);
   //   - Ctrl+wheel the page could not catch (over the frame) -> 'ctrl-wheel'
-  //     with the pointer position in page CSS pixels (message zoom over the
-  //     reading pane, else window zoom).
+  //     with its direction only (the page knows which frame the pointer is
+  //     over: message zoom over the reading pane, else window zoom).
 
   // The window background before the page paints: the palette the page is about
   // to use.
@@ -362,17 +361,12 @@ function createEmailClient({
       }
     });
     // Ctrl+wheel the page did not handle itself (the page cancels its own; a
-    // wheel over the sealed frame cannot be): the pointer position in page CSS
-    // pixels + the direction.
+    // wheel over the sealed frame cannot be): the direction only. No pointer
+    // position: on native Wayland neither the pointer's screen position nor
+    // the window's is known here, so the page tracks which message frame the
+    // pointer is over itself (src/lib/client/frameHover.ts).
     wc.on('zoom-changed', (_e, direction) => {
-      const zoom = wc.getZoomFactor() || 1;
-      const cursor = screen.getCursorScreenPoint();
-      const content = win.getContentBounds();
-      send('ctrl-wheel', {
-        x: (cursor.x - content.x) / zoom,
-        y: (cursor.y - content.y) / zoom,
-        dir: direction === 'in' ? -1 : 1,
-      });
+      send('ctrl-wheel', { dir: direction === 'in' ? -1 : 1 });
     });
   }
 

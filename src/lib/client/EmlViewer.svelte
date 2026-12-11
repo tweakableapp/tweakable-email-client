@@ -23,6 +23,7 @@ the find bar and the Source view.
   import { hasBlockedRemoteContent, parseAddr, type EmlFile } from '$lib/client/mailContent';
   import AttachmentsBadge from '$lib/client/AttachmentsBadge.svelte';
   import ReadingPane from '$lib/client/ReadingPane.svelte';
+  import { pointerOverFrameIn } from '$lib/client/frameHover';
   import SourceModal from '$lib/client/SourceModal.svelte';
   import ErrorModal from '$lib/client/ErrorModal.svelte';
   import ContextMenu from '$lib/client/ContextMenu.svelte';
@@ -94,13 +95,13 @@ the find bar and the Source view.
   }
 
   /**
-   * The main screen's Ctrl+wheel over a message frame (app://ctrl-wheel): zoom
-   * this message when the pointer is over its body. Returns whether it was.
+   * The main screen's Ctrl+wheel over a message frame (app://ctrl-wheel, `dir`
+   * -1 = in): zoom this message when the pointer is over its frame
+   * (frameHover.ts). Returns whether it was.
    */
-  export function wheelZoom(p: { x: number; y: number; dir: number }): boolean {
-    const r = bodyEl?.getBoundingClientRect();
-    if (!r || p.x < r.left || p.x > r.right || p.y < r.top || p.y > r.bottom) return false;
-    const z = msgZoom + (p.dir < 0 ? 0.1 : -0.1);
+  export function wheelZoom(dir: number): boolean {
+    if (!pointerOverFrameIn(bodyEl)) return false;
+    const z = msgZoom + (dir < 0 ? 0.1 : -0.1);
     msgZoom = Math.min(3, Math.max(0.5, Math.round(z * 10) / 10));
     return true;
   }

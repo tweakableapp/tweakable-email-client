@@ -29,6 +29,7 @@
   import { fontStack } from '$lib/client/msgFont';
   import { invoke } from '$lib/client/backend';
   import { emailBodyStyle, messageCsp, parseMessageBody } from '$lib/client/messageHtml';
+  import { trackFrameHover } from '$lib/client/frameHover';
 
   const context = getAppContext();
 
@@ -493,7 +494,9 @@
         <!-- `--z` is the message zoom: the frame is laid out at 1/z of the pane
              and drawn back up by the same factor, so it still fills the pane
              exactly and the message scales as a whole (its own scrollbar
-             included) with no reload. -->
+             included) with no reload. trackFrameHover records the pointer
+             over it: a Ctrl+wheel over the frame arrives from the main
+             process with no position (app://ctrl-wheel, frameHover.ts). -->
         <iframe
           class="read-html"
           style="--z: {zoom}"
@@ -501,6 +504,7 @@
           sandbox=""
           referrerpolicy="no-referrer"
           srcdoc={frameDoc.html}
+          use:trackFrameHover
         ></iframe>
       {/key}
     </div>
