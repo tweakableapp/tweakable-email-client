@@ -21,12 +21,22 @@
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import type { ContextServer } from './context';
+import { migrationsFromFiles, runMigrations } from './migrate';
 
 let db: DatabaseSync | null = null;
 
 /**
- * Numbered, forward-only migrations, each run once in order and recorded in
- * _migrations. A new migration takes the next id. This one holds the whole
+ * The migrations written since version 1.0.132, one file each in migrations/
+ * (`<id>_<name>.sql`), read at build time. To change the database's shape, add
+ * a file there: migrate.ts tells how it is named and when it runs.
+ */
+const MIGRATION_FILES = migrationsFromFiles(
+  import.meta.glob<string>('./migrations/*.sql', { query: '?raw', import: 'default', eager: true }),
+);
+
+/**
+ * The migrations written before that, as a list. It is closed: a new migration
+ * is a file in migrations/, never an entry here. This one holds the whole
  * schema under id 3, so a database that already has migrations 1 to 3 (the same
  * schema, built in three steps) applies nothing.
  */
@@ -231,7 +241,7 @@ function open(): DatabaseSync {
   // 0). It is what lets BEGIN IMMEDIATE wait its turn (dbUtils.ts).
   database.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   registerFunctions(database);
-  runMigrations(database);
+  runMigrations(database, [...MIGRATIONS, ...MIGRATION_FILES]);
   return database;
 }
 
@@ -267,39 +277,4 @@ export function getDbClient(context: ContextServer): DatabaseSync {
 export function closeDb(): void {
   db?.close();
   db = null;
-}
-
-/**
- * Apply any migrations whose id is newer than the last one recorded.
- */
-function runMigrations(database: DatabaseSync): void {
-  database.exec(`
-    CREATE TABLE IF NOT EXISTS _migrations (
-      id INTEGER PRIMARY KEY,
-      name TEXT NOT NULL,
-      applied_at INTEGER NOT NULL
-    );
-  `);
-  const row = database.prepare('SELECT MAX(id) AS max FROM _migrations').get() as {
-    max: number | null;
-  } | null;
-  const current = row?.max ?? 0;
-  for (const migration of MIGRATIONS) {
-    if (migration.id <= current) continue;
-    database.exec('BEGIN');
-    try {
-      database.exec(migration.sql);
-      database
-        .prepare('INSERT INTO _migrations (id, name, applied_at) VALUES (?, ?, ?)')
-        .run(migration.id, migration.name, Date.now());
-      database.exec('COMMIT');
-    } catch (err) {
-      try {
-        database.exec('ROLLBACK');
-      } catch {
-        // Nothing to roll back - surface the original error.
-      }
-      throw err;
-    }
-  }
 }

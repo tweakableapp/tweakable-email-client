@@ -134,7 +134,9 @@ DATABASE + THE TRANSACTIONAL CONTEXT PATTERN
 
 data.db (in this folder - code + data stay one movable folder), on node:sqlite.
 
-- src/lib/server/db.ts - numbered, forward-only migrations (MIGRATIONS): add a new entry with the next id, never edit a shipped one. getDbClient(context) is the single choke point. It also registers lower_unicode(), the accent- and case-folding SQL function the search and the list ordering use.
+- src/lib/server/db.ts - opens data.db + runs the migrations. getDbClient(context) is the single choke point. It also registers lower_unicode(), the accent- and case-folding SQL function the search and the list ordering use.
+
+- src/lib/server/migrations/ - one .sql file per change to the database's shape (see CHANGING THE DATABASE'S SHAPE below); src/lib/server/db.ts reads them and src/lib/server/migrate.ts runs them.
 
 - src/lib/server/dbUtils.ts - runInTransaction(context, ...) and the getRow / getRows / execute query helpers. A ContextServer is always the first argument of every db function (repositories and services). Each feature folder has a repository (SQL only) and a service.
 
@@ -149,6 +151,21 @@ data.db (in this folder - code + data stay one movable folder), on node:sqlite.
 - A write that must report what it did uses RETURNING: insert-then-read-back is one statement (INSERT ... RETURNING id), and "how many rows changed" is the number of rows returned.
 
 - Generic small state goes in the settings key/value table (settings_get / settings_set commands): the layout blob, mainFrom, the message font, traySteady, the vault parameters.
+
+
+CHANGING THE DATABASE'S SHAPE (MIGRATIONS)
+
+- A new table, a new column, any change to the database's shape = ONE NEW FILE in src/lib/server/migrations/ (create the folder with the first one), named <id>_<short_name>.sql (example: 20261211153045_add_tags.sql), holding the SQL. Nothing else to register: the app picks the folder's files up when it is built.
+
+- The id of a new migration is the UTC date and time you write it at, as 14 digits (YYYYMMDDHHMMSS). READ IT FROM THE CLOCK, never invent or round it: run  date -u +%Y%m%d%H%M%S
+
+- Why a file and a clock id: this app may later be updated by a newer version from its maker, merged with the changes made here. A migration in its own file, under an id nobody else can pick, merges without a conflict and never hides the maker's migrations (nor they it).
+
+- NEVER edit, rename or delete a migration file that exists: it has already run on the user's database and runs only once. To change what it did, write a new migration.
+
+- The migrations written before this rule are a list in src/lib/server/db.ts (MIGRATIONS). That list is closed: never add an entry to it, never edit one.
+
+- At startup the app runs, in ascending id order, every migration not yet recorded in the _migrations table, each in its own transaction. Write a migration so it works on a database that already holds the user's data (a new NOT NULL column needs a DEFAULT).
 
 
 THE TITLEBAR (YOURS TO THEME)
