@@ -30,6 +30,12 @@
   import { invoke } from '$lib/client/backend';
   import { emailBodyStyle, messageCsp, parseMessageBody } from '$lib/client/messageHtml';
   import { trackFrameHover } from '$lib/client/frameHover';
+  import {
+    oversizedInlineImages,
+    registerInlineImages,
+    swapInlineImages,
+    type InlineImageMap,
+  } from '$lib/client/inlineImages';
 
   const context = getAppContext();
 
@@ -89,15 +95,18 @@
   /**
    * Harden the body (parseMessageBody, messageHtml.ts: strip
    * <meta>/<link>/<base>, rewrite images to the proxy when allowed, neutralise
-   * anchor targets, drop hover titles), then auto-link bare URLs and inject the
+   * anchor targets, drop hover titles), point its oversized inline images at
+   * their short URLs (inlineImages.ts), then auto-link bare URLs and inject the
    * find marks.
    */
   function prepareBody(
     bodyHtml: string,
     findFor: string,
     allowRemote: boolean,
-  ): { html: string; matches: number; bodyStyle: string } {
+    inline: InlineImageMap,
+  ): { html: string; matches: number; bodyStyle: string; inlineSwapped: boolean } {
     const doc = parseMessageBody(bodyHtml, allowRemote);
+    const inlineSwapped = swapInlineImages(doc, inline);
     // Turn bare URLs (a plain-text email converted to HTML, or a URL a sender
     // left unwrapped) into clickable anchors before the find pass runs.
     linkifyBareUrls(doc.body);
@@ -112,6 +121,7 @@
       html: doc.head.innerHTML + doc.body.innerHTML,
       matches,
       bodyStyle: emailBodyStyle(doc.body),
+      inlineSwapped,
     };
   }
 
@@ -351,11 +361,17 @@
     findFor: string,
     forceFont: boolean,
     fontName: string,
+    inline: InlineImageMap,
   ): { html: string; matches: number } {
     // The preferred font's CSS stack (fontStack keeps a typed name inert).
     const family = fontStack(fontName);
-    const csp = messageCsp(allowRemote);
-    const { html: safe, matches, bodyStyle } = prepareBody(bodyHtml, findFor, allowRemote);
+    const {
+      html: safe,
+      matches,
+      bodyStyle,
+      inlineSwapped,
+    } = prepareBody(bodyHtml, findFor, allowRemote, inline);
+    const csp = messageCsp(allowRemote, inlineSwapped);
     // The email's own <body> styling wins over our defaults below (emitted
     // after the base `body` rule, so a dark-canvas mail keeps its background
     // instead of our #ffffff). Empty for the common plain-body mail.
@@ -438,19 +454,58 @@
   }
 
   /**
+   * The body's oversized inline images (none for nearly every message): each
+   * is registered with the backend and shown under a short URL, so a
+   * right-click on it still gets the image menu (inlineImages.ts).
+   */
+  const bigInline = $derived(oversizedInlineImages(html));
+  /**
+   * The registration of `bigInline`: which sources it was for (the very array,
+   * so a newer body never takes an older body's result) and their short URLs.
+   */
+  let inlineReady = $state.raw<{ sources: string[]; map: InlineImageMap } | null>(null);
+  $effect(() => {
+    const sources = bigInline;
+    if (sources.length === 0) return;
+    let stale = false;
+    void registerInlineImages(sources).then((map) => {
+      if (!stale) inlineReady = { sources, map };
+    });
+    return () => {
+      stale = true;
+    };
+  });
+  /**
+   * The short URLs to show, or null while the body's oversized images are
+   * still being registered (the frame waits for them rather than loading the
+   * huge document twice).
+   */
+  const inlineMap = $derived.by((): InlineImageMap | null => {
+    if (bigInline.length === 0) return new Map();
+    return inlineReady?.sources === bigInline ? inlineReady.map : null;
+  });
+
+  /**
    * The document the frame shows, rebuilt when the body, the remote-image
    * permission, the highlighted term or the font settings change - and the hit
-   * count that came with it. The plain-text body is split for the highlighter
-   * (one plain segment when there is no term).
+   * count that came with it; null while the body's oversized inline images are
+   * registered. The plain-text body is split for the highlighter (one plain
+   * segment when there is no term).
    */
-  const frameDoc = $derived(htmlDocument(html, remoteAllowed, term, forceDefaultFont, fontName));
+  const frameDoc = $derived(
+    inlineMap === null
+      ? null
+      : htmlDocument(html, remoteAllowed, term, forceDefaultFont, fontName, inlineMap),
+  );
   const textTokens = $derived(linkTokens(text, term));
 
   // Report the hit count back out through `onmatches`: the count in
   // whichever body is on screen (the HTML one when present, else the text one),
   // so the parent's find bar never disagrees with what is highlighted.
   $effect(() => {
-    onmatches(html.trim() !== '' ? frameDoc.matches : textTokens.filter((s) => s.hit).length);
+    onmatches(
+      html.trim() !== '' ? (frameDoc?.matches ?? 0) : textTokens.filter((s) => s.hit).length,
+    );
   });
 </script>
 
@@ -497,15 +552,17 @@
              included) with no reload. trackFrameHover records the pointer
              over it: a Ctrl+wheel over the frame arrives from the main
              process with no position (app://ctrl-wheel, frameHover.ts). -->
-        <iframe
-          class="read-html"
-          style="--z: {zoom}"
-          title={context.t('Message content', 'Contenu du message')}
-          sandbox=""
-          referrerpolicy="no-referrer"
-          srcdoc={frameDoc.html}
-          use:trackFrameHover
-        ></iframe>
+        {#if frameDoc}
+          <iframe
+            class="read-html"
+            style="--z: {zoom}"
+            title={context.t('Message content', 'Contenu du message')}
+            sandbox=""
+            referrerpolicy="no-referrer"
+            srcdoc={frameDoc.html}
+            use:trackFrameHover
+          ></iframe>
+        {/if}
       {/key}
     </div>
   </div>

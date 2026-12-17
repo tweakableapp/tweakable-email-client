@@ -681,9 +681,12 @@ function createEmailClient({
   return {
     /**
      * Extra environment for the backend: the token of its main-process-only
-     * endpoint.
+     * endpoint, and the largest request it reads. The built server
+     * (adapter-node) stops at 512 KB by default, which a message with a big
+     * inline image passes (Send, Save draft, the reading pane's inline-image
+     * registration); `vite dev` has no such limit.
      */
-    backendEnv: () => ({ EMAIL_MAIN_TOKEN: MAIN_TOKEN }),
+    backendEnv: () => ({ EMAIL_MAIN_TOKEN: MAIN_TOKEN, BODY_SIZE_LIMIT: '128M' }),
     /**
      * A backend just became healthy (first start, crash restart, soft reload):
      * unlock its vault.

@@ -53,6 +53,7 @@ hears what it pushes through `listen`
   import ErrorModal from '$lib/client/ErrorModal.svelte';
   import ReadingPane from '$lib/client/ReadingPane.svelte';
   import { pointerOverFrameIn } from '$lib/client/frameHover';
+  import { isInlineImageUrl } from '$lib/client/inlineImages';
   import MessageList from '$lib/client/MessageList.svelte';
   import { SORT_KEYS, type SortKey, type ListRow } from '$lib/client/messageList';
   import FeedsView from '$lib/client/FeedsView.svelte';
@@ -268,11 +269,11 @@ hears what it pushes through `listen`
 
   /**
    * Whether a frame image's src is a real URL (http / the image proxy) rather
-   * than an inline `data:` image - "Copy image location" only makes sense for
-   * the former.
+   * than an inline image (a `data:` one, or an oversized one's short URL, see
+   * inlineImages.ts) - "Copy image location" only makes sense for the former.
    */
   function isRemoteImage(url: string | null): boolean {
-    return !!url && !url.startsWith('data:');
+    return !!url && !url.startsWith('data:') && !isInlineImageUrl(url);
   }
 
   /**

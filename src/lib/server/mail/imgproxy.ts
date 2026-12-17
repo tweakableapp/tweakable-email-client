@@ -25,6 +25,8 @@
 
 import net from 'node:net';
 import { randomBytes } from 'node:crypto';
+import { decodeDataUrl, inlineImage, inlineImageToken } from './inlineImages';
+import type { ContextServer } from '../context';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 /**
@@ -233,20 +235,30 @@ export function decodeProxyTarget(u: string | null): string {
 
 /**
  * The bytes + a suggested file name of an image the user right-clicked in the
- * message frame: a `data:` URI, a proxy URL (/api/imgproxy?u=...), or a plain
- * http(s) URL.
+ * message frame: a `data:` URI, an oversized inline image's short URL
+ * (/api/inline-image?t=..., see inlineImages.ts), a proxy URL
+ * (/api/imgproxy?u=...), or a plain http(s) URL. `context` words the error the
+ * user sees.
  */
-export async function decodeImageSource(src: string): Promise<[Buffer, string]> {
+export async function decodeImageSource(
+  context: Pick<ContextServer, 't'>,
+  src: string,
+): Promise<[Buffer, string]> {
   if (src.startsWith('data:')) {
-    const comma = src.indexOf(',');
-    if (comma < 0) throw new Error('malformed data URL');
-    const meta = src.slice(5, comma);
-    const data = src.slice(comma + 1);
-    const mime = meta.split(';')[0].trim();
-    const bytes = meta.includes(';base64')
-      ? Buffer.from(data.trim(), 'base64')
-      : Buffer.from(decodeURIComponent(data), 'utf8');
+    const [bytes, mime] = decodeDataUrl(src);
     return [bytes, `image.${extForMime(mime)}`];
+  }
+  const inlineToken = inlineImageToken(src);
+  if (inlineToken !== null) {
+    const image = inlineImage(inlineToken);
+    if (!image)
+      throw new Error(
+        context.t(
+          'The image is no longer available: open the message again.',
+          "L'image n'est plus disponible : rouvrez le message.",
+        ),
+      );
+    return [image.bytes, `image.${extForMime(image.type)}`];
   }
   let target = src;
   try {

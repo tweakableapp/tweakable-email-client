@@ -9,6 +9,8 @@
 // script runs, nothing is fetched).
 //==============================================================================
 
+import { INLINE_IMAGE_PATH } from '../common/inlineImagePath';
+
 /**
  * base64url (no padding) of a string, matching the backend's base64url decode
  * (src/lib/server/mail/imgproxy.ts). UTF-8 first so a non-ASCII URL survives
@@ -255,14 +257,19 @@ export function parseMessageBody(bodyHtml: string, allowRemote: boolean): Docume
  * (the image proxy, see parseMessageBody). NEVER widened to `https:`, so the
  * document cannot reach an arbitrary host itself. `style-src 'unsafe-inline'`
  * is safe with scripts fully blocked (CSS cannot execute code) and is needed
- * because mail relies on inline styles.
+ * because mail relies on inline styles. `inlineImages` adds the one route that
+ * serves the message's own oversized inline images (inlineImages.ts) - that
+ * exact path only, so a blocked sender's message still reaches nothing else.
  */
-export function messageCsp(allowRemote: boolean): string {
+export function messageCsp(allowRemote: boolean, inlineImages = false): string {
+  const img = ['img-src data:'];
+  if (allowRemote) img.push(proxyOrigin());
+  else if (inlineImages) img.push(`${proxyOrigin()}${INLINE_IMAGE_PATH}`);
   return [
     "default-src 'none'", // deny everything not explicitly re-allowed below
     "script-src 'none'", // no scripts of any kind
     "style-src 'unsafe-inline'", // inline styles only - no external stylesheets
-    allowRemote ? `img-src data: ${proxyOrigin()}` : 'img-src data:',
+    img.join(' '),
     'font-src data:', // inline fonts only
     "base-uri 'none'", // an email <base href> can't re-point relative URLs
     "form-action 'none'", // nowhere to submit a form to

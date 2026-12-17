@@ -25,6 +25,7 @@ import { syncRun, syncStop } from './mail/syncService';
 import { saveDraft, sendMessage } from './mail/sendService';
 import { senderScopes } from './mail/senders';
 import { decodeImageSource, stashImage, takeImage } from './mail/imgproxy';
+import { registerInlineImage } from './mail/inlineImages';
 import { appTempDir, fileInfos, openExternalUrl, openWithDefaultApp } from './sys';
 import { sanitizeFilename } from './mail/mimeParse';
 import * as vault from './vault/vault';
@@ -182,10 +183,17 @@ export const COMMANDS: Record<string, Handler> = {
   file_infos: (_c, a) => fileInfos((Array.isArray(a.paths) ? a.paths : []).map(absPath)),
 
   /**
+   * An oversized inline image of the message about to be shown: kept in memory
+   * and served back to the frame at /api/inline-image?t=<token> (see
+   * mail/inlineImages.ts).
+   */
+  inline_image_register: (_c, a) => ({ token: registerInlineImage(str(a.url)) }),
+
+  /**
    * --- a right-clicked image in the message frame ---
    */
-  image_prepare: async (_c, a) => {
-    const [bytes, name] = await decodeImageSource(str(a.url));
+  image_prepare: async (c, a) => {
+    const [bytes, name] = await decodeImageSource(c, str(a.url));
     return { token: stashImage(bytes), name };
   },
   image_save: (_c, a) => {
@@ -194,8 +202,8 @@ export const COMMANDS: Record<string, Handler> = {
     logInfo('image', 'saved an image');
     return target;
   },
-  image_open: async (_c, a) => {
-    const [bytes, name] = await decodeImageSource(str(a.url));
+  image_open: async (c, a) => {
+    const [bytes, name] = await decodeImageSource(c, str(a.url));
     const file = path.join(appTempDir(), sanitizeFilename(name));
     fs.writeFileSync(file, bytes);
     openWithDefaultApp(file);

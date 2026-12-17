@@ -7,7 +7,7 @@
   "name": "Tweakable Email Client",
   "shortName": "Email Client",
   "description": "Mail client",
-  "version": "1.0.133",
+  "version": "1.0.135",
   "icon": "assets/taskbar-icon.png",
   "fileExtensions": ["eml"],
   "urlSchemes": ["mailto"],

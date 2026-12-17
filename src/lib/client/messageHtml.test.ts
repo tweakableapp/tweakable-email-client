@@ -2,7 +2,7 @@
 // Copyright (c) Tweakable - https://tweakable.app/license
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fromProxyUrl, rewriteCssUrls, rewriteSrcset, toProxyUrl } from './messageHtml';
+import { fromProxyUrl, messageCsp, rewriteCssUrls, rewriteSrcset, toProxyUrl } from './messageHtml';
 
 /**
  * The proxy URLs carry the page's origin (location.origin); the unit tests run
@@ -87,5 +87,25 @@ describe('rewriteSrcset / rewriteCssUrls', () => {
     expect(rewriteCssUrls(proxied, fromProxyUrl)).toBe(
       css.replace("url( '//example.com/c.png' )", "url('https://example.com/c.png')"),
     );
+  });
+});
+
+describe('messageCsp img-src', () => {
+  /**
+   * The img-src directive of a CSP.
+   */
+  const imgSrc = (csp: string) => csp.split('; ').find((d) => d.startsWith('img-src'));
+
+  it('allows inline images only, by default', () => {
+    expect(imgSrc(messageCsp(false))).toBe('img-src data:');
+  });
+
+  it('adds only the inline-image route for oversized inline images', () => {
+    expect(imgSrc(messageCsp(false, true))).toBe(`img-src data: ${ORIGIN}/api/inline-image`);
+  });
+
+  it('allows the app origin for an allowed sender (the route included)', () => {
+    expect(imgSrc(messageCsp(true))).toBe(`img-src data: ${ORIGIN}`);
+    expect(imgSrc(messageCsp(true, true))).toBe(`img-src data: ${ORIGIN}`);
   });
 });
