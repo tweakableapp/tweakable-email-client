@@ -3,7 +3,10 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // END-TO-END tests - a real browser driving the running app (the page + its own
 // Node backend + its SQLite database). Run with `npm run test:e2e` (after a
@@ -336,4 +339,145 @@ test('Settings > Open with: "Make it my default email app" asks the core', async
   await expect(card.getByRole('button')).toHaveCount(0);
   const calls = await page.evaluate(() => (window as unknown as { __calls: string[] }).__calls);
   expect(calls).toContain('mailto:set');
+});
+
+/**
+ * A small message file in a throwaway folder (the backend reads it from the
+ * disk); `cleanup` removes it.
+ */
+function writeHelloEml() {
+  const dir = mkdtempSync(join(tmpdir(), 'tweakable-e2e-eml-'));
+  const file = join(dir, 'Hello.eml');
+  writeFileSync(
+    file,
+    'From: Bob <bob@example.com>\r\nTo: ann@example.com\r\nSubject: Hello\r\n' +
+      'Date: Tue, 10 Jun 2025 04:00:00 +0000\r\nContent-Type: text/plain\r\n\r\nHi Ann.\r\n',
+  );
+  return { file, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test('the .eml viewer\'s "Import into…" menu is not cut by the viewer', async ({ page }) => {
+  // A message file "opened with" the app: the stand-in bridge hands its path to
+  // the page as the core would (a file manager's double-click).
+  const { file, cleanup } = writeHelloEml();
+  await page.addInitScript(() => {
+    (window as unknown as { tweakable: unknown }).tweakable = {
+      platform: 'linux',
+      onOpenFiles: (cb: (paths: string[]) => void) => {
+        (window as unknown as { __openFiles: typeof cb }).__openFiles = cb;
+        return () => {};
+      },
+    };
+  });
+  // Short, so the menu needs more room than the viewer leaves under its button.
+  await page.setViewportSize({ width: 900, height: 420 });
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(
+    (p) => (window as unknown as { __openFiles: (paths: string[]) => void }).__openFiles([p]),
+    file,
+  );
+  const viewer = page.getByRole('dialog').filter({ hasText: 'Message file' });
+  await expect(viewer.getByText('Hello', { exact: true }).first()).toBeVisible();
+
+  await viewer.getByRole('button', { name: 'Import into…' }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  // Out of the viewer (its overflow clipped it), inside the window, and every
+  // folder reachable (the menu scrolls when it is too tall).
+  expect(await menu.evaluate((el) => el.parentElement === document.body)).toBe(true);
+  const box = (await menu.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(900);
+  expect(box.y + box.height).toBeLessThanOrEqual(420);
+  const trash = menu.getByRole('menuitem', { name: 'Trash' });
+  await trash.scrollIntoViewIfNeeded();
+  await expect(trash).toBeInViewport();
+  cleanup();
+});
+
+test('a right-click on an empty spot opens an .eml file in the viewer', async ({ page }) => {
+  // The stand-in bridge's file dialog "picks" the message file.
+  const { file, cleanup } = writeHelloEml();
+  await page.addInitScript((path) => {
+    (window as unknown as { tweakable: unknown }).tweakable = {
+      platform: 'linux',
+      email: { openFilesDialog: async () => [path] },
+    };
+  }, file);
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  const viewer = page.getByRole('dialog', { name: 'Message file' });
+
+  const underTree = page.locator('section.left > .section-body');
+  const treeBox = (await underTree.boundingBox())!;
+  const spots = [
+    () => underTree.click({ button: 'right', position: { x: 20, y: treeBox.height - 10 } }),
+    () => page.locator('.pane-list > header.section-head h2').click({ button: 'right' }),
+    () => page.getByText('Select a message to read it.').click({ button: 'right' }),
+  ];
+  for (const rightClick of spots) {
+    await rightClick();
+    await page.getByRole('menuitem', { name: 'Open an .eml file…' }).click();
+    await expect(viewer.getByText('Hello', { exact: true }).first()).toBeVisible();
+    await viewer.getByRole('button', { name: 'Close' }).click();
+    await expect(viewer).toHaveCount(0);
+  }
+
+  // A folder row keeps its own menu.
+  await page.getByRole('button', { name: 'Inbox', exact: true }).click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Mark all as read' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Open an .eml file…' })).toHaveCount(0);
+  cleanup();
+});
+
+test('an .eml file dropped on the window opens in the viewer', async ({ page }) => {
+  // The stand-in preload maps a dropped File to its path on the disk.
+  const { file, cleanup } = writeHelloEml();
+  await page.addInitScript((path) => {
+    (window as unknown as { tweakable: unknown }).tweakable = {
+      platform: 'linux',
+      email: {
+        pathsForFiles: (files: File[]) =>
+          files.map((f) => (f.name === 'Hello.eml' ? path : `/elsewhere/${f.name}`)),
+      },
+    };
+  }, file);
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+
+  /**
+   * Drag files with these names over the list, then drop them (or leave).
+   */
+  const drag = (names: string[], drop: boolean) =>
+    page.evaluate(
+      ({ names, drop }) => {
+        const dt = new DataTransfer();
+        for (const n of names) dt.items.add(new File(['x'], n));
+        const target = document.querySelector('.pane-list')!;
+        target.dispatchEvent(
+          new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }),
+        );
+        if (drop) {
+          target.dispatchEvent(
+            new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }),
+          );
+        }
+      },
+      { names, drop },
+    );
+
+  await drag(['Hello.eml'], false);
+  await expect(page.getByText('Drop .eml files to open them')).toBeVisible();
+  await drag(['Hello.eml'], true);
+  await expect(page.getByText('Drop .eml files to open them')).toHaveCount(0);
+  const viewer = page.getByRole('dialog', { name: 'Message file' });
+  await expect(viewer.getByText('Hello', { exact: true }).first()).toBeVisible();
+  await viewer.getByRole('button', { name: 'Close' }).click();
+
+  // Another kind of file is refused, with a message.
+  await drag(['notes.txt'], true);
+  await expect(page.getByText('Only .eml files (email messages) can be opened')).toBeVisible();
+  await expect(viewer).toHaveCount(0);
+  cleanup();
 });

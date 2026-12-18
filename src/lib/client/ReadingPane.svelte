@@ -48,6 +48,9 @@
     open = false,
     subject = '',
     emptyText = '',
+    // Right-click on the empty placeholder (mail: the "Open an .eml file…"
+    // menu). Omitted = the default.
+    onemptycontextmenu = undefined,
     // Body pass-through to <MessageFrame>.
     html = '',
     text = '',
@@ -84,6 +87,7 @@
     open?: boolean;
     subject?: string;
     emptyText?: string;
+    onemptycontextmenu?: (e: MouseEvent) => void;
     html?: string;
     text?: string;
     loading?: boolean;
@@ -394,7 +398,12 @@
       </div>
     {/if}
   {:else}
-    <div class="section-body" style="display: flex">
+    <div
+      class="section-body"
+      style="display: flex"
+      role="presentation"
+      oncontextmenu={onemptycontextmenu}
+    >
       <p class="read-empty">{emptyText}</p>
     </div>
   {/if}

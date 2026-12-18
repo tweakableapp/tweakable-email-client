@@ -9,9 +9,13 @@ parent (a dropdown under a button). The items are the caller's snippet: `<button
 role="menuitem">`s, `<div class="ctx-sep">` separators, a `.ctx-shortcut` row
 with its `.ctx-key` hint, `.ctx-heading` section titles - styled here.
 
-A menu at the pointer is moved to the end of <body> (portal.ts), out of its
-host's styles. `layer` lifts it above what it opens over: `viewer` = the .eml
-viewer, `settings` = the Settings dialog.
+Both kinds are moved to the end of <body> (portal.ts), out of their host's
+styles and of its clipping (a dropdown inside the .eml viewer was cut by the
+modal's `overflow: hidden`). A `below` menu is placed under the element it was
+written in: aligned on its left edge, or on its right one when it would spill
+off the window, and scrolling when taller than the room left below it. `layer`
+lifts it above what it opens over: `viewer` = the .eml viewer, `settings` = the
+Settings dialog.
 =============================================================================-->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -35,11 +39,39 @@ viewer, `settings` = the Settings dialog.
     onclose: () => void;
     children: Snippet;
   } = $props();
+
+  /**
+   * The gap kept between a dropdown and its button, and between it and the
+   * window's edges.
+   */
+  const GAP = 4;
+  const EDGE = 8;
+
+  /**
+   * Svelte action of the menu: a `below` dropdown is measured against the
+   * element it was written in (its button's wrapper), then moved to <body> and
+   * fixed under it; a menu at the pointer is only moved (its `left` / `top`
+   * come from `x` / `y`).
+   */
+  function place(node: HTMLElement, dropdown: boolean) {
+    const anchor = dropdown ? node.parentElement?.getBoundingClientRect() : undefined;
+    const moved = portal(node);
+    if (anchor) {
+      const width = node.offsetWidth;
+      const spills = anchor.left + width > window.innerWidth - EDGE;
+      const left = spills ? Math.max(EDGE, anchor.right - width) : anchor.left;
+      const top = anchor.bottom + GAP;
+      node.style.left = `${left}px`;
+      node.style.top = `${top}px`;
+      node.style.maxHeight = `${Math.max(120, window.innerHeight - top - EDGE)}px`;
+    }
+    return moved;
+  }
 </script>
 
 <div
   class="ctx-backdrop"
-  use:portal={!below}
+  use:portal
   class:over-viewer={layer === 'viewer'}
   class:over-settings={layer === 'settings'}
   role="button"
@@ -54,7 +86,7 @@ viewer, `settings` = the Settings dialog.
 ></div>
 <div
   class="ctx-menu"
-  use:portal={!below}
+  use:place={below}
   class:below
   class:over-viewer={layer === 'viewer'}
   class:over-settings={layer === 'settings'}
@@ -100,14 +132,10 @@ viewer, `settings` = the Settings dialog.
       z-index: 1201;
     }
 
-    // A dropdown under its parent (which is `position: relative`), scrolling
-    // when long.
+    // A dropdown under its button (placed by `place`, which also caps its
+    // height), scrolling when long.
     &.below {
-      position: absolute;
-      top: calc(100% + 4px);
-      left: 0;
       min-width: 170px;
-      max-height: 60vh;
       overflow-y: auto;
     }
 

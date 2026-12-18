@@ -236,7 +236,7 @@ the find bar and the Source view.
                   : context.t('Import into…', 'Importer dans…')}</button
               >
               {#if importOpen}
-                <ContextMenu below onclose={() => (importOpen = false)}>
+                <ContextMenu below layer="viewer" onclose={() => (importOpen = false)}>
                   {#each accounts as account (account.id)}
                     {#if accounts.length > 1}
                       <div class="ctx-heading">{account.name}</div>
@@ -428,10 +428,6 @@ the find bar and the Source view.
       opacity: 0.5;
       cursor: default;
     }
-  }
-
-  .import-wrap {
-    position: relative;
   }
 
   // --- The `meta` snippet content (sender, recipients, date), as in the mail

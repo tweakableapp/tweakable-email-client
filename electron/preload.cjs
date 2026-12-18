@@ -20,7 +20,7 @@
 // "An object could not be cloned").
 //==============================================================================
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 /**
  * Main-process events for the mail views (electron/email-client.cjs: the
@@ -193,6 +193,10 @@ contextBridge.exposeInMainWorld('tweakable', {
     openFileDialog: (opts) => ipcRenderer.invoke('email:dialog-open-file', opts ?? {}),
     openFilesDialog: (opts) => ipcRenderer.invoke('email:dialog-open-files', opts ?? {}),
     pickAttachments: () => ipcRenderer.invoke('email:pick-attachments'),
+    // The paths of files dropped on the page (a page only gets File objects);
+    // a file with none (not from the disk) is left out.
+    pathsForFiles: (files) =>
+      Array.from(files ?? [], (f) => webUtils.getPathForFile(f)).filter(Boolean),
     // The unread-mail tray icon: { show, steady }.
     setUnreadTray: (opts) => ipcRenderer.invoke('email:set-unread-tray', opts ?? {}),
     // After the vault was unlocked / created: cache its key in the OS keyring

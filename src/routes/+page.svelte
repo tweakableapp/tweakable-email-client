@@ -616,13 +616,89 @@ hears what it pushes through `listen`
   async function openFilesWithApp(paths: string[]) {
     const others = paths.filter((p) => !isEml(p));
     if (others.length) void attachOpenedFiles(others);
-    for (const path of paths.filter(isEml)) {
+    await openEmlFiles(paths.filter(isEml));
+  }
+
+  /**
+   * Open .eml files in the viewer (EmlViewer), each parsed by the backend.
+   */
+  async function openEmlFiles(paths: string[]) {
+    for (const path of paths) {
       try {
         emlFiles = [...emlFiles, await invokeStrict<EmlFile>('eml_open', { path })];
       } catch (e) {
         actionError = String(e);
       }
     }
+  }
+
+  /**
+   * The "Open an .eml file…" menu, at the pointer: a right-click on an empty
+   * spot - under the folder tree, on the message list's title bar, on the
+   * reading pane with no message. Null = closed.
+   */
+  let emlMenu = $state<{ x: number; y: number } | null>(null);
+
+  function openEmlMenu(e: MouseEvent) {
+    // A row's own menu (a folder, a feed) took this right-click, or a text
+    // field keeps its own.
+    if (e.defaultPrevented) return;
+    if ((e.target as Element | null)?.closest('input, textarea, [contenteditable]')) return;
+    e.preventDefault();
+    msgMenu = null;
+    folderMenu = null;
+    feedMenu = null;
+    frameMenu = null;
+    emlMenu = { x: e.clientX, y: e.clientY };
+  }
+
+  /**
+   * "Open an .eml file…": pick message files, shown in the viewer.
+   */
+  async function openEmlDialog() {
+    const paths: string[] =
+      (await mailBridge()?.openFilesDialog?.({ filters: emlFilters() })) ?? [];
+    await openEmlFiles(paths.filter(isEml));
+  }
+
+  /**
+   * Files are dragged over the window: the "Drop to open" overlay shows.
+   */
+  let dropActive = $state(false);
+
+  const draggingFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+
+  function onWindowDragOver(e: DragEvent) {
+    if (!draggingFiles(e)) return;
+    // Without this the drop would load the file in the window.
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    dropActive = true;
+  }
+
+  function onWindowDragLeave(e: DragEvent) {
+    // No related target = the pointer left the window.
+    if (!e.relatedTarget) dropActive = false;
+  }
+
+  /**
+   * .eml files dropped on the window open in the viewer. Their paths come from
+   * the preload (a page only gets the File objects).
+   */
+  function onWindowDrop(e: DragEvent) {
+    if (!draggingFiles(e)) return;
+    e.preventDefault();
+    dropActive = false;
+    const files = [...(e.dataTransfer?.files ?? [])];
+    const paths: string[] = mailBridge()?.pathsForFiles?.(files) ?? [];
+    const emls = paths.filter(isEml);
+    if (emls.length < files.length) {
+      actionError = context.t(
+        'Only .eml files (email messages) can be opened by dropping them here.',
+        'Seuls les fichiers .eml (messages courriel) peuvent être ouverts en les déposant ici.',
+      );
+    }
+    void openEmlFiles(emls);
   }
 
   /**
@@ -2431,12 +2507,16 @@ hears what it pushes through `listen`
         printSelected();
         return;
       }
-      if (e.key === 'Escape' && (msgMenu || folderMenu || feedMenu || frameMenu || confirmEmpty)) {
+      if (
+        e.key === 'Escape' &&
+        (msgMenu || folderMenu || feedMenu || frameMenu || emlMenu || confirmEmpty)
+      ) {
         e.stopPropagation();
         msgMenu = null;
         folderMenu = null;
         feedMenu = null;
         frameMenu = null;
+        emlMenu = null;
         confirmEmpty = null;
         return;
       }
@@ -2900,6 +2980,12 @@ hears what it pushes through `listen`
   });
 </script>
 
+<svelte:window
+  ondragover={onWindowDragOver}
+  ondragleave={onWindowDragLeave}
+  ondrop={onWindowDrop}
+/>
+
 <main class="layout" class:busy={mutating || serverBusy}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (F5 = Update while focus is anywhere in the panel; the keydown bubbles up from its focusable rows) -->
   <section
@@ -2919,7 +3005,9 @@ hears what it pushes through `listen`
           : context.t('Update', 'Mettre à jour')}</button
       >
     </header>
-    <div class="section-body">
+    <!-- Right-click under the tree (not on a row, which has its own menu): the
+         "Open an .eml file…" menu. -->
+    <div class="section-body" role="presentation" oncontextmenu={openEmlMenu}>
       <FolderTree
         {treeAccounts}
         {feeds}
@@ -2959,7 +3047,9 @@ hears what it pushes through `listen`
   <section class="right">
     {#if viewMode === 'mail'}
       <div class="pane-list" style="height: {listH}px">
-        <header class="section-head">
+        <!-- Right-click on the title bar: the "Open an .eml file…" menu. -->
+        <!-- svelte-ignore a11y_no_static_element_interactions (a mouse-only shortcut; the folder menu's "Import messages…" and the file manager's "Open with" reach the same files) -->
+        <header class="section-head" oncontextmenu={openEmlMenu}>
           <h2 class="section-title list-title">
             <svg
               class="lt-icon"
@@ -3187,6 +3277,7 @@ hears what it pushes through `listen`
         open={!!selectedMessage}
         subject={selectedMessage?.subject ?? ''}
         emptyText={context.t('Select a message to read it.', 'Choisissez un message pour le lire.')}
+        onemptycontextmenu={openEmlMenu}
         html={selectedMessage?.bodyHtml ?? ''}
         text={selectedMessage?.body ?? ''}
         loading={bodyLoading}
@@ -3707,6 +3798,28 @@ hears what it pushes through `listen`
       }}>{context.t('Mark all as read', 'Tout marquer comme lu')}</button
     >
   </ContextMenu>
+{/if}
+
+{#if emlMenu}
+  <!-- Right-click menu on an empty spot (see openEmlMenu): open message files
+       in the viewer. -->
+  <ContextMenu x={emlMenu.x} y={emlMenu.y} onclose={() => (emlMenu = null)}>
+    <button
+      role="menuitem"
+      onclick={() => {
+        emlMenu = null;
+        void openEmlDialog();
+      }}>{context.t('Open an .eml file…', 'Ouvrir un fichier .eml…')}</button
+    >
+  </ContextMenu>
+{/if}
+
+{#if dropActive}
+  <!-- Files dragged over the window (onWindowDrop): .eml files open in the
+       viewer. Lets every pointer event through, to the window's handlers. -->
+  <div class="drop-overlay" aria-hidden="true">
+    <p>{context.t('Drop .eml files to open them', 'Déposez des fichiers .eml pour les ouvrir')}</p>
+  </div>
 {/if}
 
 {#if frameMenu}
@@ -4326,6 +4439,28 @@ hears what it pushes through `listen`
     flex: 1;
     min-height: 0;
     overflow: auto;
+  }
+
+  // The "Drop to open" overlay (onWindowDragOver), above everything - the .eml
+  // viewer included.
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    border: 3px dashed var(--color-accent);
+    pointer-events: none;
+
+    p {
+      padding: 0.8rem 1.4rem;
+      background: var(--color-surface);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      font-size: 1.1rem;
+    }
   }
 
   // Drag-resize handle on the left panel's right edge (drag right grows). The
