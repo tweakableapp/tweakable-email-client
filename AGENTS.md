@@ -54,7 +54,7 @@ Comments follow the lint rules too (eslint.comment-rules.mjs): a comment on some
 
 License header: the files that came with this app start with two comment lines, SPDX-License-Identifier: LicenseRef-Tweakable and Copyright (c) Tweakable - https://tweakable.app/license. Keep them on top when you edit such a file. A file you create does not need one.
 
-- electron/main.cjs - the main process (the starter's): the main window (frameless), the backend's spawn + supervision, window zoom, theme, the native menus, the recovery dialogs. It wires in the app's own pieces from electron/email-client.cjs with a few hook lines.
+- electron/main.cjs - the main process (the starter's): the main window (frameless), the backend's spawn + supervision, window zoom, theme, the native menus, the recovery dialogs. It wires in the app's own pieces from electron/email-client.cjs with a few hook lines. electron/global-shortcuts.cjs - the app's global shortcuts (see GLOBAL SHORTCUTS below); electron/desktop-shortcuts.cjs + electron/dbus.cjs - how the Linux desktop holds them under Wayland.
 
 - electron/email-client.cjs - the email client's own main-process pieces: the compose window (openComposeWindow; it loads the /compose route), native dialogs (save / folder / open file(s) / pick attachments), the message frame's native hooks (installMailBridges: Ctrl+F, Ctrl+wheel, right-click menu, link hover and navigation - a sandboxed frame cannot report these itself; Ctrl+P too), printing (email:print), the vault key cache, and the unread tray icon (its menu follows the app's language).
 
@@ -182,12 +182,25 @@ src/lib/client/AppSettings.svelte (mounted once in src/routes/+layout.svelte): G
 
 NATIVE CAPABILITIES
 
-Any native power is plain Electron in electron/main.cjs (notifications, dialogs, global shortcuts, menus, window defaults), exposed to the page through electron/preload.cjs when the UI needs it. Closing the main window quits the app (after the compose window, if open, agreed to close). What you cannot touch: the assistant window, the assistant affordance, the license gate, and the core's apply/approval gate - those are guaranteed.
+Any native power is plain Electron in electron/main.cjs (notifications, dialogs, menus, window defaults), exposed to the page through electron/preload.cjs when the UI needs it. Closing the main window quits the app (after the compose window, if open, agreed to close). What you cannot touch: the assistant window, the assistant affordance, the license gate, and the core's apply/approval gate - those are guaranteed.
+
+
+GLOBAL SHORTCUTS (KEYS THAT WORK FROM ANYWHERE)
+
+A global shortcut works even while another app has the focus. NEVER call Electron's globalShortcut.register() yourself: on Linux under Wayland such a key also reaches the app in front, or does not come at all. Use electron/global-shortcuts.cjs, already wired in electron/main.cjs as globalShortcuts:
+
+- To add one, call globalShortcuts.define({ id, label, key, run }) in electron/main.cjs, next to where globalShortcuts is created. id: stable, never shown. label: a function returning t('English', 'Français'), shown in Settings. key: the default key, in Electron's accelerator syntax ('Control+Alt+N'). run: optional, what it does in the main process.
+- A press also reaches the page: window.tweakable.shortcuts.onPressed((id) => ...) (it returns an unsubscribe function). A shortcut whose effect is in the page needs no run.
+- Every defined shortcut shows by itself in Settings > Shortcuts (src/lib/client/ShortcutsSettings.svelte), where the user changes, removes or resets its key. The section appears as soon as the app has one shortcut. The user's keys are kept in the app's preferences (prefs.shortcuts), not in the database.
+- On Linux under Wayland the DESKTOP can hold the keys (electron/desktop-shortcuts.cjs, over electron/dbus.cjs), but it asks the user in a window of its own. That window must never come out of the blue: it is only asked from Settings > Shortcuts ("Confirm with the system", or a changed key once the system holds keys). Until then a key is the app's own grab (status 'shared'). Do not add code that asks the desktop at launch.
+- A shortcut for the page only while the app has the focus is NOT a global shortcut: handle its keydown in the page.
 
 
 TESTS
 
 - Unit tests (Vitest, src/**/*.test.ts, run by Run tests): the vault (incl. a known-answer vector from libsodium + OpenSSL), senders + folder-role detection, the MIME build -> parse round trip, the CSV import, the feed mapping and the feeds service, the folder pass (mail/mailStore.test.ts), .eml files, the language fallback, fileInfos; on the page side the op queue, the sender choices, the reply / forward prefill, the message font and printing. Anything touching the database sets process.env.TWEAKABLE_APP_DIR to a fresh temp dir in beforeAll.
+
+- The Electron-side shortcut files have their own unit tests under src/lib/electron/ (they load electron/*.cjs; on Linux they talk through a private dbus-daemon to a stand-in portal).
 
 - End-to-end tests (Playwright, e2e/mail.spec.ts): the layout, vault + first account, contacts, a refused save, and a feed read end to end (the test serves its own RSS). A real mail server is out of their reach - the IMAP / SMTP parts are covered by unit tests of their pieces. The user runs them in a terminal: once npx playwright install chromium, then npm run test:e2e.
 

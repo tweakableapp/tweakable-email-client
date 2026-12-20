@@ -32,6 +32,7 @@
   import { onMount } from 'svelte';
   import { getAppContext } from '$lib/common/context.svelte';
   import AssistantMark from './AssistantMark.svelte';
+  import ShortcutsSettings from './ShortcutsSettings.svelte';
   import { tip } from './tooltip';
   import { ASK_FOR_FILE_TYPE, openWithSteps } from './openWith';
   import {
@@ -82,18 +83,27 @@
   const isMac = tw()?.platform === 'darwin';
   const isLinux = tw()?.platform === 'linux';
 
-  const SECTIONS = [
-    { id: 'general', label: () => context.t('General', 'Général') },
-    { id: 'appearance', label: () => context.t('Appearance', 'Apparence') },
-    { id: 'language', label: () => context.t('Language', 'Langue') },
-    { id: 'accounts', label: () => context.t('Accounts', 'Comptes') },
-    { id: 'contacts', label: () => context.t('Contacts', 'Contacts') },
-    { id: 'knownAddresses', label: () => context.t('Known addresses', 'Adresses connues') },
-    { id: 'blockedSenders', label: () => context.t('Blocked senders', 'Expéditeurs bloqués') },
-    { id: 'feeds', label: () => context.t('Feeds', 'Flux') },
-    { id: 'open-with', label: () => context.t('Open with', 'Ouvrir avec') },
-    { id: 'about', label: () => context.t('About', 'À propos') },
-  ];
+  /**
+   * Whether the app has global shortcuts (defined in electron/main.cjs): the
+   * Shortcuts section only shows then.
+   */
+  let hasShortcuts = $state(false);
+
+  const SECTIONS = $derived(
+    [
+      { id: 'general', label: () => context.t('General', 'Général') },
+      { id: 'appearance', label: () => context.t('Appearance', 'Apparence') },
+      { id: 'language', label: () => context.t('Language', 'Langue') },
+      { id: 'accounts', label: () => context.t('Accounts', 'Comptes') },
+      { id: 'contacts', label: () => context.t('Contacts', 'Contacts') },
+      { id: 'knownAddresses', label: () => context.t('Known addresses', 'Adresses connues') },
+      { id: 'blockedSenders', label: () => context.t('Blocked senders', 'Expéditeurs bloqués') },
+      { id: 'feeds', label: () => context.t('Feeds', 'Flux') },
+      { id: 'shortcuts', label: () => context.t('Shortcuts', 'Raccourcis') },
+      { id: 'open-with', label: () => context.t('Open with', 'Ouvrir avec') },
+      { id: 'about', label: () => context.t('About', 'À propos') },
+    ].filter((s) => s.id !== 'shortcuts' || hasShortcuts),
+  );
 
   let open = $state(false);
   let section = $state('general');
@@ -192,6 +202,7 @@
       zoomControl = (await t.win?.getZoomControl?.()) ?? true;
       appVersionShown = (await t.win?.getAppVersionShown?.()) ?? true;
       tweakableVersionsShown = (await t.win?.getTweakableVersionsShown?.()) ?? false;
+      hasShortcuts = ((await t.shortcuts?.get?.())?.shortcuts?.length ?? 0) > 0;
     }
   }
 
@@ -846,6 +857,17 @@
                   />
                   <span>Français</span>
                 </label>
+              </div>
+            {:else if section === 'shortcuts'}
+              <h2>{context.t('Global shortcuts', 'Raccourcis globaux')}</h2>
+              <p class="a-help">
+                {context.t(
+                  'Keys that work from anywhere, even while another app is in front. Click a key to change it, then press the new combination: Escape cancels, Backspace removes it.',
+                  'Des touches qui fonctionnent de partout, même quand une autre application est au premier plan. Cliquez sur une touche pour la changer, puis tapez la nouvelle combinaison : Échap annule, Retour arrière la retire.',
+                )}
+              </p>
+              <div class="a-field">
+                <ShortcutsSettings />
               </div>
             {:else if section === 'open-with'}
               <h2>{context.t('Default email app', 'Application de courriel par défaut')}</h2>

@@ -104,6 +104,11 @@ const {
   crashBackoffMs,
 } = require('./backend-supervise.cjs');
 /**
+ * The app's global shortcuts (keys that work from anywhere) - see
+ * electron/global-shortcuts.cjs.
+ */
+const { createGlobalShortcuts } = require('./global-shortcuts.cjs');
+/**
  * The email client's own pieces - see electron/email-client.cjs.
  */
 const { createEmailClient } = require('./email-client.cjs');
@@ -367,6 +372,29 @@ function savePrefs() {
     console.error('[app] could not save preferences:', err && err.message);
   }
 }
+
+/**
+ * The app's global shortcuts: keys that work even while another app has the
+ * focus. None by default. To add one, define it here - never call Electron's
+ * globalShortcut.register() directly (on Linux under Wayland the key would
+ * also reach the app in front):
+ *
+ *   globalShortcuts.define({
+ *     id: 'new-note',
+ *     label: () => t('New note', 'Nouvelle note'),
+ *     key: 'Control+Alt+N',
+ *     run: () => { ... },   // optional: what it does in the main process
+ *   });
+ *
+ * A press also reaches the page (window.tweakable.shortcuts.onPressed), and
+ * every shortcut shows in Settings > Shortcuts, where the user changes its
+ * key. Created before the app is ready (it sets a Wayland switch).
+ */
+const globalShortcuts = createGlobalShortcuts({
+  prefs,
+  savePrefs,
+  getMainWindow: () => mainWindow,
+});
 
 /**
  * The email client's own pieces: the dialogs keep their last folders in these
@@ -2775,6 +2803,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     Menu.setApplicationMenu(buildAppMenu());
     registerIpc();
+    globalShortcuts.registerIpc();
     listenForCoreCommands();
     try {
       await startBackend();
@@ -2785,6 +2814,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     createWindow();
     watchDisplays();
+    globalShortcuts.start();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
@@ -2826,6 +2856,7 @@ if (!app.requestSingleInstanceLock()) {
     e.preventDefault();
     saveWindowStateForQuit();
     console.log('[app] quitting'); // the core supervisor's quit marker (layer 1)
+    globalShortcuts.release();
     emailClient.destroy(); // drop the unread-mail tray icon before the process goes
     // The whole quit's budget, in case the main thread wedges BEFORE app.exit
     // (the backend kill grace + the failsafe below + the exit's own 1.5s).
