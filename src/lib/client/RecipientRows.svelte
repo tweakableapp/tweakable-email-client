@@ -277,15 +277,21 @@ stops there. The rows sit in the page's `.compose` column and wear its
   <div class="compose-field recipient-row">
     {#if i === 0}
       <!-- The first recipient is always To (fixed label, no Cc option). -->
-      <span class="kind-fixed">{context.t('To:', 'À :')}</span>
+      <span class="kind-fixed">{context.t('To:', 'À :', 'An:', 'Para:', '宛先：')}</span>
     {:else}
       <select
         class="kind-select"
         bind:value={r.kind}
-        aria-label={context.t('Recipient type', 'Type de destinataire')}
+        aria-label={context.t(
+          'Recipient type',
+          'Type de destinataire',
+          'Empfängertyp',
+          'Tipo de destinatario',
+          '受信者の種類',
+        )}
       >
-        <option value="to">{context.t('To:', 'À :')}</option>
-        <option value="cc">{context.t('Cc:', 'Cc :')}</option>
+        <option value="to">{context.t('To:', 'À :', 'An:', 'Para:', '宛先：')}</option>
+        <option value="cc">{context.t('Cc:', 'Cc :', 'Cc:', 'CC:', 'CC：')}</option>
       </select>
     {/if}
     <!-- The address-book icon lives INSIDE the input (left), so the picker
@@ -295,7 +301,13 @@ stops there. The rows sit in the page's `.compose` column and wear its
       <button
         class="recipient-book"
         tabindex="-1"
-        aria-label={context.t('Choose from address book', "Choisir dans le carnet d'adresses")}
+        aria-label={context.t(
+          'Choose from address book',
+          "Choisir dans le carnet d'adresses",
+          'Aus dem Adressbuch auswählen',
+          'Elegir de la libreta de direcciones',
+          'アドレス帳から選択',
+        )}
         onclick={() => openContactPicker(r.key)}
       >
         <svg
@@ -319,7 +331,13 @@ stops there. The rows sit in the page's `.compose` column and wear its
         class="recipient-input"
         type="text"
         bind:value={r.value}
-        placeholder={context.t('name@example.com', 'nom@example.com')}
+        placeholder={context.t(
+          'name@example.com',
+          'nom@example.com',
+          'name@example.com',
+          'nombre@example.com',
+          'name@example.com',
+        )}
         role="combobox"
         aria-expanded={acRowKey === r.key && acSuggestions.length > 0}
         aria-controls="ac-list-{r.key}"
@@ -364,7 +382,13 @@ stops there. The rows sit in the page's `.compose` column and wear its
       <button
         class="compose-icon remove"
         tabindex="-1"
-        aria-label={context.t('Remove recipient', 'Retirer le destinataire')}
+        aria-label={context.t(
+          'Remove recipient',
+          'Retirer le destinataire',
+          'Empfänger entfernen',
+          'Quitar destinatario',
+          '受信者を削除',
+        )}
         onclick={() => removeRecipient(r.key)}>✕</button
       >
     {/if}
@@ -373,7 +397,13 @@ stops there. The rows sit in the page's `.compose` column and wear its
       <button
         class="compose-icon add"
         tabindex="-1"
-        aria-label={context.t('Add recipient', 'Ajouter un destinataire')}
+        aria-label={context.t(
+          'Add recipient',
+          'Ajouter un destinataire',
+          'Empfänger hinzufügen',
+          'Añadir destinatario',
+          '宛先を追加',
+        )}
         onclick={addRecipient}>+</button
       >
     {/if}
@@ -390,35 +420,76 @@ stops there. The rows sit in the page's `.compose` column and wear its
     class="picker-box"
     role="dialog"
     aria-modal="true"
-    aria-label={context.t('Choose a contact', 'Choisir un contact')}
+    aria-label={context.t(
+      'Choose a contact',
+      'Choisir un contact',
+      'Kontakt auswählen',
+      'Elegir un contacto',
+      '連絡先を選択',
+    )}
   >
     <div class="picker-head">
-      <span class="picker-title">{context.t('Choose a contact', 'Choisir un contact')}</span>
-      <button class="picker-close" aria-label={context.t('Close', 'Fermer')} onclick={closePicker}
-        >✕</button
+      <span class="picker-title"
+        >{context.t(
+          'Choose a contact',
+          'Choisir un contact',
+          'Kontakt auswählen',
+          'Elegir un contacto',
+          '連絡先を選択',
+        )}</span
+      >
+      <button
+        class="picker-close"
+        aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}
+        onclick={closePicker}>✕</button
       >
     </div>
     <input
       class="picker-filter"
       type="text"
-      placeholder={context.t('Filter by name or email', 'Filtrer par nom ou adresse')}
+      placeholder={context.t(
+        'Filter by name or email',
+        'Filtrer par nom ou adresse',
+        'Nach Name oder E-Mail filtern',
+        'Filtrar por nombre o correo',
+        '名前またはメールアドレスで絞り込み',
+      )}
       bind:value={pickerFilter}
       use:autofocus={true}
     />
     {#if contacts.length === 0}
       <p class="picker-empty">
-        {context.t('Your address book is empty.', "Votre carnet d'adresses est vide.")}
+        {context.t(
+          'Your address book is empty.',
+          "Votre carnet d'adresses est vide.",
+          'Dein Adressbuch ist leer.',
+          'Tu libreta de direcciones está vacía.',
+          'アドレス帳は空です。',
+        )}
       </p>
     {:else if filteredContacts.length === 0}
       <p class="picker-empty">
-        {context.t('No matching contacts.', 'Aucun contact correspondant.')}
+        {context.t(
+          'No matching contacts.',
+          'Aucun contact correspondant.',
+          'Keine passenden Kontakte.',
+          'No hay contactos que coincidan.',
+          '一致する連絡先はありません。',
+        )}
       </p>
     {:else}
       <ul class="picker-list">
         {#each filteredContacts as c (c.id)}
           <li ondblclick={() => pickContact(c)}>
             <span class="picker-name"
-              >{c.displayName.trim() || context.t('(no name)', '(sans nom)')}</span
+              >{c.displayName.trim() ||
+                context.t(
+                  '(no name)',
+                  '(sans nom)',
+                  '(ohne Namen)',
+                  '(sin nombre)',
+                  '（名前なし）',
+                )}</span
             >
             <span class="picker-email">{c.email}</span>
           </li>

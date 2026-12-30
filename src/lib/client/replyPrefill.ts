@@ -11,6 +11,8 @@
 //==============================================================================
 
 import type { Context } from '$lib/common/context.svelte';
+import { FULL_DATE, formatDateIn } from '../common/dateLocale';
+import { joinedList } from '../common/format';
 import { parseAddr } from './mailContent';
 import type { Message, TreeAccount } from './mailTypes';
 
@@ -37,19 +39,10 @@ export type ComposePrefill = {
 
 /**
  * A fuller date for the attribution / forwarded header (adds the year),
- * still 24h.
+ * still 24h, in the app's language.
  */
-const dateFmtFull = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-function formatDateFull(secs: number): string {
-  return dateFmtFull.format(new Date(secs * 1000));
+function formatDateFull(context: Context, secs: number): string {
+  return formatDateIn(context.getCurrentLang(), secs, FULL_DATE);
 }
 
 /**
@@ -162,9 +155,14 @@ function dedupeAddrs(list: string[], exclude: Set<string>): string[] {
  * line, then the original quoted in an indented blockquote.
  */
 function replyBodyHtml(context: Context, m: Message): string {
+  const date = formatDateFull(context, m.sentDate || m.internalDate);
+  const sender = addrLabel(m.sender);
   const attribution = context.t(
-    `On ${formatDateFull(m.sentDate || m.internalDate)}, ${addrLabel(m.sender)} wrote:`,
-    `Le ${formatDateFull(m.sentDate || m.internalDate)}, ${addrLabel(m.sender)} a écrit :`,
+    `On ${date}, ${sender} wrote:`,
+    `Le ${date}, ${sender} a écrit :`,
+    `Am ${date} schrieb ${sender}:`,
+    `El ${date}, ${sender} escribió:`,
+    `${date}、${sender}さんが書きました：`,
   );
   return (
     '<p><br></p>' +
@@ -180,12 +178,46 @@ function replyBodyHtml(context: Context, m: Message): string {
  * header block (From / Date / Subject / To), then the original body.
  */
 function forwardBodyHtml(context: Context, m: Message): string {
+  const sender = addrLabel(m.sender);
+  const date = formatDateFull(context, m.sentDate || m.internalDate);
+  const subject = m.subject;
+  const to = joinedList(m.recipients);
   const rows = [
-    context.t('---------- Forwarded message ----------', '---------- Message transféré ----------'),
-    `${context.t('From', 'De')}: ${addrLabel(m.sender)}`,
-    `${context.t('Date', 'Date')}: ${formatDateFull(m.sentDate || m.internalDate)}`,
-    `${context.t('Subject', 'Objet')}: ${m.subject}`,
-    `${context.t('To', 'À')}: ${m.recipients.join(', ')}`,
+    context.t(
+      '---------- Forwarded message ----------',
+      '---------- Message transféré ----------',
+      '---------- Weitergeleitete Nachricht ----------',
+      '---------- Mensaje reenviado ----------',
+      '---------- 転送されたメッセージ ----------',
+    ),
+    context.t(
+      `From: ${sender}`,
+      `De : ${sender}`,
+      `Von: ${sender}`,
+      `De: ${sender}`,
+      `差出人：${sender}`,
+    ),
+    context.t(
+      `Date: ${date}`,
+      `Date : ${date}`,
+      `Datum: ${date}`,
+      `Fecha: ${date}`,
+      `日時：${date}`,
+    ),
+    context.t(
+      `Subject: ${subject}`,
+      `Objet : ${subject}`,
+      `Betreff: ${subject}`,
+      `Asunto: ${subject}`,
+      `件名：${subject}`,
+    ),
+    context.t(
+      `To: ${to.comma}`,
+      `À : ${to.comma}`,
+      `An: ${to.comma}`,
+      `Para: ${to.comma}`,
+      `宛先：${to.ja}`,
+    ),
   ];
   const header = rows.map((r) => `<div>${escapeHtml(r)}</div>`).join('');
   return `<p><br></p>${header}<p><br></p>${bodyAsHtml(m)}`;
@@ -193,7 +225,10 @@ function forwardBodyHtml(context: Context, m: Message): string {
 
 /**
  * Add the "Re: " / "Fwd: " prefix unless the subject already carries it
- * (case-insensitive, so a thread does not grow "Re: Re: Re:").
+ * (case-insensitive, so a thread does not grow "Re: Re: Re:"). The prefix stays
+ * "Re: " / "Fwd: " in every language (French "Tr: "), the way mail is read
+ * everywhere; the check also knows the German "AW: " / "WG: " and the Spanish
+ * "RV: " other mail apps write.
  */
 function prefixedSubject(subject: string, prefix: string, has: RegExp): string {
   const s = subject ?? '';
@@ -243,7 +278,7 @@ export function replyPrefill(
     fromEmail: addrEmail(accountRecipient(m, acc)),
     to,
     cc,
-    subject: prefixedSubject(m.subject, 'Re: ', /^re\s?:/i),
+    subject: prefixedSubject(m.subject, 'Re: ', /^(re|aw)\s?:/i),
     bodyHtml: replyBodyHtml(context, m),
     sourceId: null,
   };
@@ -266,7 +301,11 @@ export function forwardPrefill(
     fromEmail: addrEmail(accountRecipient(m, acc)),
     to: [],
     cc: [],
-    subject: prefixedSubject(m.subject, context.t('Fwd: ', 'Tr: '), /^(fwd?|tr)\s?:/i),
+    subject: prefixedSubject(
+      m.subject,
+      context.t('Fwd: ', 'Tr: ', 'Fwd: ', 'Fwd: ', 'Fwd: '),
+      /^(fwd?|tr|wg|rv)\s?:/i,
+    ),
     bodyHtml: forwardBodyHtml(context, m),
     attachments,
     sourceId: null,

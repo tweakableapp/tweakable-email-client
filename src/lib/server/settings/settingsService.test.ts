@@ -6,7 +6,7 @@
 // temp folder, set before the first query opens it).
 //
 // A new app starts in the language the Core passes (TWEAKABLE_DEFAULT_LANG =
-// the assistant's language); once the user picks one in Settings > General,
+// the assistant's language); once the user picks one in Settings > Language,
 // that saved choice wins over the Core's.
 //==============================================================================
 
@@ -42,7 +42,7 @@ describe('settingsService language', () => {
     expect(defaultLang()).toBe('en');
     process.env.TWEAKABLE_DEFAULT_LANG = 'fr';
     expect(defaultLang()).toBe('fr');
-    process.env.TWEAKABLE_DEFAULT_LANG = 'de';
+    process.env.TWEAKABLE_DEFAULT_LANG = 'it';
     expect(defaultLang()).toBe('en');
   });
 

@@ -3,11 +3,11 @@
 //==============================================================================
 // mailLabels.ts - display names shared by several screens (the folder tree, the
 // list title, the "Move to" menu, the "Delete all" confirmation) and by the
-// backend's messages, in the interface language. Any context with `t(en, fr)`
-// works: the page's or the server's.
+// backend's messages, in the interface language. Any context with `t(en, fr,
+// de, es, ja)` works: the page's or the server's.
 //==============================================================================
 
-type Context = { t(en: string, fr: string): string };
+import type { Translator } from './translator';
 
 /**
  * The folder pane's roles, in tree order.
@@ -18,20 +18,26 @@ export type Role = (typeof ROLES)[number];
 /**
  * A folder role's name.
  */
-export function roleLabel(context: Context, role: string): string {
+export function roleLabel(context: Translator, role: string): string {
   switch (role) {
     case 'inbox':
-      return context.t('Inbox', 'Boîte de réception');
+      return context.t(
+        'Inbox',
+        'Boîte de réception',
+        'Posteingang',
+        'Bandeja de entrada',
+        '受信トレイ',
+      );
     case 'sent':
-      return context.t('Sent', 'Envoyés');
+      return context.t('Sent', 'Envoyés', 'Gesendet', 'Enviados', '送信済み');
     case 'drafts':
-      return context.t('Drafts', 'Brouillons');
+      return context.t('Drafts', 'Brouillons', 'Entwürfe', 'Borradores', '下書き');
     case 'backup':
-      return context.t('Backup', 'Archives');
+      return context.t('Backup', 'Archives', 'Archiv', 'Archivo', 'アーカイブ');
     case 'spam':
-      return context.t('Spam', 'Pourriels');
+      return context.t('Spam', 'Pourriels', 'Spam', 'Spam', '迷惑メール');
     case 'trash':
-      return context.t('Trash', 'Corbeille');
+      return context.t('Trash', 'Corbeille', 'Papierkorb', 'Papelera', 'ごみ箱');
     default:
       return role;
   }
@@ -41,12 +47,18 @@ export function roleLabel(context: Context, role: string): string {
  * "+ N aliases" for an account with more than one send-from address ('' for
  * none).
  */
-export function aliasSummary(context: Context, identityCount: number): string {
+export function aliasSummary(context: Translator, identityCount: number): string {
   const extra = Math.max(0, identityCount - 1);
   if (extra < 1) return '';
   return extra === 1
-    ? context.t('+ 1 alias', '+ 1 alias')
-    : context.t(`+ ${extra} aliases`, `+ ${extra} alias`);
+    ? context.t('+ 1 alias', '+ 1 alias', '+ 1 Alias', '+ 1 alias', '+ エイリアス1件')
+    : context.t(
+        `+ ${extra} aliases`,
+        `+ ${extra} alias`,
+        `+ ${extra} Aliasse`,
+        `+ ${extra} alias`,
+        `+ エイリアス${extra}件`,
+      );
 }
 
 /**

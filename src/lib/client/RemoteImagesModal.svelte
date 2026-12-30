@@ -53,7 +53,7 @@ not by clicking the backdrop, like the other modals.
         class="modal-close"
         type="button"
         onclick={onclose}
-        aria-label={context.t('Close', 'Fermer')}>✕</button
+        aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
       >
     </header>
 

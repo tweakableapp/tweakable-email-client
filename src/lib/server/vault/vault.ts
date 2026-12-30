@@ -123,17 +123,39 @@ export async function vaultStatus(context: ContextServer): Promise<'none' | 'loc
 export async function setupVault(context: ContextServer, masterPassword: string): Promise<void> {
   if (!masterPassword)
     throw new Error(
-      context.t('The master password is empty.', 'Le mot de passe principal est vide.'),
+      context.t(
+        'The master password is empty.',
+        'Le mot de passe principal est vide.',
+        'Das Master-Passwort ist leer.',
+        'La contraseña maestra está vacía.',
+        'マスターパスワードが入力されていません。',
+      ),
     );
   if (await isInitialized(context)) {
-    throw new Error(context.t('The vault is already set up.', 'Le coffre est déjà configuré.'));
+    throw new Error(
+      context.t(
+        'The vault is already set up.',
+        'Le coffre est déjà configuré.',
+        'Der Tresor ist bereits eingerichtet.',
+        'La caja fuerte ya está configurada.',
+        '保管庫はすでに設定されています。',
+      ),
+    );
   }
   const salt = new Uint8Array(randomBytes(SALT_LEN));
   const key = await deriveKey(masterPassword, salt);
   const verifier = encrypt(key, VERIFIER_PLAINTEXT);
   await runInTransaction(context, async (ctx) => {
     if (await isInitialized(ctx)) {
-      throw new Error(ctx.t('The vault is already set up.', 'Le coffre est déjà configuré.'));
+      throw new Error(
+        ctx.t(
+          'The vault is already set up.',
+          'Le coffre est déjà configuré.',
+          'Der Tresor ist bereits eingerichtet.',
+          'La caja fuerte ya está configurada.',
+          '保管庫はすでに設定されています。',
+        ),
+      );
     }
     await upsertSetting(ctx, VAULT_SALT, Buffer.from(salt).toString('base64'));
     await upsertSetting(ctx, VAULT_VERIFIER, verifier);
@@ -150,12 +172,26 @@ export async function unlockVault(context: ContextServer, masterPassword: string
   const verifier = await getSetting(context, VAULT_VERIFIER);
   if (!saltB64 || !verifier) {
     throw new Error(
-      context.t('There is no vault to unlock.', "Il n'y a pas de coffre à déverrouiller."),
+      context.t(
+        'There is no vault to unlock.',
+        "Il n'y a pas de coffre à déverrouiller.",
+        'Es gibt keinen Tresor zum Entsperren.',
+        'No hay ninguna caja fuerte que desbloquear.',
+        'ロックを解除する保管庫がありません。',
+      ),
     );
   }
   const key = await deriveKey(masterPassword, new Uint8Array(Buffer.from(saltB64, 'base64')));
   if (!verify(key, verifier)) {
-    throw new Error(context.t('Incorrect master password.', 'Mot de passe principal incorrect.'));
+    throw new Error(
+      context.t(
+        'Incorrect master password.',
+        'Mot de passe principal incorrect.',
+        'Falsches Master-Passwort.',
+        'Contraseña maestra incorrecta.',
+        'マスターパスワードが正しくありません。',
+      ),
+    );
   }
   masterKey = key;
 }
@@ -187,7 +223,15 @@ export function exportKey(): string | null {
  */
 function requireKey(context: ContextServer): Uint8Array {
   if (!masterKey) {
-    throw new Error(context.t('The vault is locked.', 'Le coffre est verrouillé.'));
+    throw new Error(
+      context.t(
+        'The vault is locked.',
+        'Le coffre est verrouillé.',
+        'Der Tresor ist gesperrt.',
+        'La caja fuerte está bloqueada.',
+        '保管庫はロックされています。',
+      ),
+    );
   }
   return masterKey;
 }

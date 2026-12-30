@@ -14,7 +14,7 @@ the **Tweakable Desktop** Kit (major 1): the user reshapes it by asking the Twea
 - **Remote images** blocked until allowed per sender, then loaded through a local proxy.
 - **A spam safety net**: trusted senders rescued out of Spam, blocked senders' mail moved to it.
 - Contacts with a Thunderbird CSV import, RSS / Atom / JSON feeds, an unread-mail tray icon with a
-  sound, light and dark themes, English and French.
+  sound, light and dark themes, in English, French, German, Spanish and Japanese.
 
 A paid app: a 14-day trial, then Tweakable Pro.
 

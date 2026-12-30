@@ -18,6 +18,8 @@ the find bar and the Source view.
 =============================================================================-->
 <script lang="ts">
   import { getAppContext } from '$lib/common/context.svelte';
+  import { FULL_DATE, formatDateIn } from '$lib/common/dateLocale';
+  import { listText } from '$lib/common/format';
   import { invoke, invokeStrict } from '$lib/client/backend';
   import { roleLabel, ROLES, type Role } from '$lib/common/mailLabels';
   import { hasBlockedRemoteContent, parseAddr, type EmlFile } from '$lib/client/mailContent';
@@ -106,14 +108,10 @@ the find bar and the Source view.
     return true;
   }
 
-  const dateFmt = new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
+  /**
+   * Addresses joined the language's way (Japanese 、).
+   */
+  const addrList = (list: string[]) => listText(context, list.map(addrText));
 
   const addrText = (s: string) => {
     const a = parseAddr(s);
@@ -143,10 +141,25 @@ the find bar and the Source view.
         return;
       }
       const account = accounts.find((a) => a.id === accountId)?.name ?? '';
+      const folder = roleLabel(context, role);
       const where =
-        accounts.length > 1 ? `${roleLabel(context, role)} (${account})` : roleLabel(context, role);
+        accounts.length > 1
+          ? context.t(
+              `${folder} (${account})`,
+              `${folder} (${account})`,
+              `${folder} (${account})`,
+              `${folder} (${account})`,
+              `${folder}（${account}）`,
+            )
+          : folder;
       clearTimeout(doneTimer);
-      done = context.t(`Imported into ${where}.`, `Importé dans ${where}.`);
+      done = context.t(
+        `Imported into ${where}.`,
+        `Importé dans ${where}.`,
+        `Importiert in ${where}.`,
+        `Importado en ${where}.`,
+        `${where}にインポートしました。`,
+      );
       doneTimer = setTimeout(() => (done = ''), 6000);
       onimported(role, accountId);
     } catch (e) {
@@ -162,13 +175,23 @@ the find bar and the Source view.
     class="modal"
     role="dialog"
     aria-modal="true"
-    aria-label={context.t('Message file', 'Fichier de message')}
+    aria-label={context.t(
+      'Message file',
+      'Fichier de message',
+      'Nachrichtendatei',
+      'Archivo de mensaje',
+      'メッセージファイル',
+    )}
   >
     <header class="modal-head">
       <h3 class="modal-title">
-        {context.t('Message file', 'Fichier de message')}{#if file}<span class="file-name"
-            >{file.fileName}</span
-          >{/if}
+        {context.t(
+          'Message file',
+          'Fichier de message',
+          'Nachrichtendatei',
+          'Archivo de mensaje',
+          'メッセージファイル',
+        )}{#if file}<span class="file-name">{file.fileName}</span>{/if}
       </h3>
       {#if files.length > 1}
         <div class="pager">
@@ -177,7 +200,13 @@ the find bar and the Source view.
             type="button"
             disabled={index === 0}
             onclick={() => (index -= 1)}
-            aria-label={context.t('Previous file', 'Fichier précédent')}>‹</button
+            aria-label={context.t(
+              'Previous file',
+              'Fichier précédent',
+              'Vorherige Datei',
+              'Archivo anterior',
+              '前のファイル',
+            )}>‹</button
           >
           <span class="pager-count">{index + 1} / {files.length}</span>
           <button
@@ -185,7 +214,13 @@ the find bar and the Source view.
             type="button"
             disabled={index >= files.length - 1}
             onclick={() => (index += 1)}
-            aria-label={context.t('Next file', 'Fichier suivant')}>›</button
+            aria-label={context.t(
+              'Next file',
+              'Fichier suivant',
+              'Nächste Datei',
+              'Archivo siguiente',
+              '次のファイル',
+            )}>›</button
           >
         </div>
       {/if}
@@ -194,7 +229,7 @@ the find bar and the Source view.
         class="modal-close"
         type="button"
         onclick={onclose}
-        aria-label={context.t('Close', 'Fermer')}>✕</button
+        aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
       >
     </header>
 
@@ -210,7 +245,14 @@ the find bar and the Source view.
         onmsgzoom={(z) => (msgZoom = z)}
         onbodyel={(el) => (bodyEl = el)}
         open={!!file}
-        subject={file?.subject || context.t('(no subject)', '(sans objet)')}
+        subject={file?.subject ||
+          context.t(
+            '(no subject)',
+            '(sans objet)',
+            '(kein Betreff)',
+            '(sin asunto)',
+            '（件名なし）',
+          )}
         html={file?.bodyHtml ?? ''}
         text={file?.body ?? ''}
         {remoteAllowed}
@@ -232,8 +274,20 @@ the find bar and the Source view.
                 disabled={importing || accounts.length === 0}
                 onclick={() => (importOpen = !importOpen)}
                 >{importing
-                  ? context.t('Importing…', 'Importation…')
-                  : context.t('Import into…', 'Importer dans…')}</button
+                  ? context.t(
+                      'Importing…',
+                      'Importation…',
+                      'Wird importiert…',
+                      'Importando…',
+                      'インポートしています…',
+                    )
+                  : context.t(
+                      'Import into…',
+                      'Importer dans…',
+                      'Importieren in…',
+                      'Importar en…',
+                      'インポート先…',
+                    )}</button
               >
               {#if importOpen}
                 <ContextMenu below layer="viewer" onclose={() => (importOpen = false)}>
@@ -251,7 +305,7 @@ the find bar and the Source view.
               {/if}
             </div>
             <button class="section-action" onclick={showSource}
-              >{context.t('Source', 'Source')}</button
+              >{context.t('Source', 'Source', 'Quelltext', 'Código fuente', 'ソース')}</button
             >
           {/if}
         {/snippet}
@@ -263,20 +317,20 @@ the find bar and the Source view.
             </span>
             {#if file.recipients.length}
               <span class="meta-item meta-sep">
-                <span class="meta-label">{context.t('To', 'À')}</span>
-                <span class="meta-value">{file.recipients.map(addrText).join(', ')}</span>
+                <span class="meta-label">{context.t('To', 'À', 'An', 'Para', '宛先')}</span>
+                <span class="meta-value">{addrList(file.recipients)}</span>
               </span>
             {/if}
             {#if file.cc.length}
               <span class="meta-item meta-sep">
-                <span class="meta-label">Cc</span>
-                <span class="meta-value">{file.cc.map(addrText).join(', ')}</span>
+                <span class="meta-label">{context.t('Cc', 'Cc', 'Cc', 'CC', 'CC')}</span>
+                <span class="meta-value">{addrList(file.cc)}</span>
               </span>
             {/if}
             {#if file.sentDate > 0}
               <span class="meta-item meta-sep meta-date">
                 <span class="meta-value meta-datevalue"
-                  >{dateFmt.format(new Date(file.sentDate * 1000))}</span
+                  >{formatDateIn(context.getCurrentLang(), file.sentDate, FULL_DATE)}</span
                 >
               </span>
             {/if}

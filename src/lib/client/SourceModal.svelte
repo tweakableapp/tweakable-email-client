@@ -94,26 +94,51 @@ by ✕ / Esc only - not by clicking the backdrop, like the other modals.
     class="modal"
     role="dialog"
     aria-modal="true"
-    aria-label={context.t('Message source', 'Source du message')}
+    aria-label={context.t(
+      'Message source',
+      'Source du message',
+      'Quelltext der Nachricht',
+      'Código fuente del mensaje',
+      'メッセージのソース',
+    )}
   >
     <header class="modal-head">
-      <h3 class="modal-title">{context.t('Message source', 'Source du message')}</h3>
+      <h3 class="modal-title">
+        {context.t(
+          'Message source',
+          'Source du message',
+          'Quelltext der Nachricht',
+          'Código fuente del mensaje',
+          'メッセージのソース',
+        )}
+      </h3>
       <button
         class="modal-close"
         type="button"
         onclick={onclose}
-        aria-label={context.t('Close', 'Fermer')}>✕</button
+        aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
       >
     </header>
 
     <div class="source-body">
       {#if loading}
-        <p class="source-note">{context.t('Loading the source…', 'Chargement de la source…')}</p>
+        <p class="source-note">
+          {context.t(
+            'Loading the source…',
+            'Chargement de la source…',
+            'Quelltext wird geladen…',
+            'Cargando el código fuente…',
+            'ソースを読み込んでいます…',
+          )}
+        </p>
       {:else if source === ''}
         <p class="source-note">
           {context.t(
             'No source available for this message.',
             'Aucune source disponible pour ce message.',
+            'Für diese Nachricht ist kein Quelltext verfügbar.',
+            'No hay código fuente disponible para este mensaje.',
+            'このメッセージのソースはありません。',
           )}
         </p>
       {:else}
@@ -123,7 +148,9 @@ by ✕ / Esc only - not by clicking the backdrop, like the other modals.
 
     <footer class="modal-foot">
       <button class="foot-btn" type="button" disabled={loading || source === ''} onclick={copy}>
-        {copied ? context.t('Copied!', 'Copié!') : context.t('Copy', 'Copier')}
+        {copied
+          ? context.t('Copied!', 'Copié!', 'Kopiert!', '¡Copiado!', 'コピーしました！')
+          : context.t('Copy', 'Copier', 'Kopieren', 'Copiar', 'コピー')}
       </button>
     </footer>
   </div>

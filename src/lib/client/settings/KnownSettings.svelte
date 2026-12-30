@@ -17,6 +17,7 @@ dialog (Settings calls it on Esc).
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getAppContext } from '$lib/common/context.svelte';
+  import { formatDateIn } from '$lib/common/dateLocale';
   import { invoke } from '../backend';
   import { tip } from '../tooltip';
   import ContextMenu from '../ContextMenu.svelte';
@@ -114,12 +115,11 @@ dialog (Settings calls it on Esc).
   }
 
   /**
-   * A known address's last-used cell: a locale date, or a dash when never sent
-   * (a hand-added entry). This is data, not a UI string, so it needs no i18n
-   * key.
+   * A known address's last-used cell: a date in the app's language, or a dash
+   * when never sent (a hand-added entry).
    */
   function lastUsed(ts: number): string {
-    return ts > 0 ? new Date(ts * 1000).toLocaleDateString() : '-';
+    return ts > 0 ? formatDateIn(context.getCurrentLang(), ts, { dateStyle: 'short' }) : '-';
   }
 
   /**
@@ -137,16 +137,31 @@ dialog (Settings calls it on Esc).
 
 <div class="a-set-head">
   <h2>
-    {context.t('People you have written to', 'Les personnes à qui vous avez écrit')}
+    {context.t(
+      'People you have written to',
+      'Les personnes à qui vous avez écrit',
+      'Personen, denen du geschrieben hast',
+      'Personas a las que has escrito',
+      'メールを送った相手',
+    )}
   </h2>
   <button class="pane-add" type="button" onclick={openNew}
-    >{context.t('+ Add address', '+ Ajouter une adresse')}</button
+    >{context.t(
+      '+ Add address',
+      '+ Ajouter une adresse',
+      '+ Adresse hinzufügen',
+      '+ Añadir dirección',
+      '+ アドレスを追加',
+    )}</button
   >
 </div>
 <p class="a-help">
   {context.t(
     'Built automatically from everyone you send mail to, and used to keep their replies out of spam. Remove any you do not want trusted.',
     'Construite automatiquement à partir de toutes les personnes à qui vous écrivez, et utilisée pour garder leurs réponses hors des pourriels. Retirez celles que vous ne voulez pas considérer fiables.',
+    'Wird automatisch aus allen erstellt, denen du E-Mails sendest, und hält ihre Antworten aus dem Spam-Ordner heraus. Entferne alle, denen du nicht vertrauen möchtest.',
+    'Se crea automáticamente con todas las personas a las que envías correo y sirve para mantener sus respuestas fuera de Spam. Quita las que no quieras considerar de confianza.',
+    'メールを送ったすべての相手から自動的に作成され、その返信が迷惑メールにならないようにするために使われます。信頼したくないアドレスは削除してください。',
   )}
 </p>
 <div class="a-field">
@@ -155,6 +170,9 @@ dialog (Settings calls it on Esc).
       {context.t(
         'No known addresses yet - they are added as you send mail.',
         "Aucune adresse connue pour l'instant - elles s'ajoutent quand vous envoyez du courrier.",
+        'Noch keine bekannten Adressen - sie kommen hinzu, wenn du E-Mails sendest.',
+        'Aún no hay direcciones conocidas - se añaden a medida que envías correo.',
+        '既知のアドレスはまだありません：メールを送ると追加されます。',
       )}
     </p>
   {:else}
@@ -173,8 +191,9 @@ dialog (Settings calls it on Esc).
               e.stopPropagation();
               void removeRow(ka);
             }}
-            use:tip={context.t('Remove', 'Retirer')}
-            aria-label={context.t('Remove', 'Retirer')}>{context.t('del', 'retirer')}</button
+            use:tip={context.t('Remove', 'Retirer', 'Entfernen', 'Quitar', '削除')}
+            aria-label={context.t('Remove', 'Retirer', 'Entfernen', 'Quitar', '削除')}
+            >{context.t('del', 'retirer', 'entfernen', 'quitar', '削除')}</button
           >
         </li>
       {/each}
@@ -188,27 +207,67 @@ dialog (Settings calls it on Esc).
   <SettingsDialog
     id="known-title"
     title={editing
-      ? context.t('Edit known address', "Modifier l'adresse connue")
-      : context.t('New known address', 'Nouvelle adresse connue')}
+      ? context.t(
+          'Edit known address',
+          "Modifier l'adresse connue",
+          'Bekannte Adresse bearbeiten',
+          'Editar dirección conocida',
+          '既知のアドレスを編集',
+        )
+      : context.t(
+          'New known address',
+          'Nouvelle adresse connue',
+          'Neue bekannte Adresse',
+          'Nueva dirección conocida',
+          '既知のアドレスの追加',
+        )}
     onclose={() => (modalOpen = false)}
   >
     <div class="field">
-      <label for="known-name">{context.t('Display name', 'Nom affiché')}</label>
+      <label for="known-name"
+        >{context.t(
+          'Display name',
+          'Nom affiché',
+          'Anzeigename',
+          'Nombre para mostrar',
+          '表示名',
+        )}</label
+      >
       <input
         id="known-name"
         type="text"
         use:focusIfEmpty
-        placeholder={context.t('e.g. Jane Doe', 'p. ex. Jeanne Tremblay')}
+        placeholder={context.t(
+          'e.g. Jane Doe',
+          'p. ex. Jeanne Tremblay',
+          'z. B. Max Mustermann',
+          'p. ej. María García',
+          '例：山田花子',
+        )}
         bind:value={newName}
         onkeydown={onEnterSave}
       />
     </div>
     <div class="field">
-      <label for="known-email">{context.t('Email address', 'Adresse courriel')}</label>
+      <label for="known-email"
+        >{context.t(
+          'Email address',
+          'Adresse courriel',
+          'E-Mail-Adresse',
+          'Dirección de correo',
+          'メールアドレス',
+        )}</label
+      >
       <input
         id="known-email"
         type="email"
-        placeholder={context.t('jane@example.com', 'jeanne@example.com')}
+        placeholder={context.t(
+          'jane@example.com',
+          'jeanne@example.com',
+          'max@example.com',
+          'maria@example.com',
+          'hanako@example.com',
+        )}
         bind:value={newEmail}
         onkeydown={onEnterSave}
       />
@@ -219,22 +278,25 @@ dialog (Settings calls it on Esc).
           >{context.t(
             'Remove this address from the known list?',
             'Retirer cette adresse de la liste des adresses connues?',
+            'Diese Adresse aus der Liste der bekannten Adressen entfernen?',
+            '¿Quitar esta dirección de la lista de direcciones conocidas?',
+            'このアドレスを既知のアドレスから削除しますか？',
           )}</span
         >
         <button class="button btn-danger" onclick={() => void remove()}
-          >{context.t('Remove', 'Retirer')}</button
+          >{context.t('Remove', 'Retirer', 'Entfernen', 'Quitar', '削除')}</button
         >
         <button class="button btn-secondary" onclick={() => (confirmingDelete = false)}
-          >{context.t('Cancel', 'Annuler')}</button
+          >{context.t('Cancel', 'Annuler', 'Abbrechen', 'Cancelar', 'キャンセル')}</button
         >
       {:else}
         {#if editing}
           <button class="button btn-danger delete" onclick={() => (confirmingDelete = true)}
-            >{context.t('Remove', 'Retirer')}</button
+            >{context.t('Remove', 'Retirer', 'Entfernen', 'Quitar', '削除')}</button
           >
         {/if}
         <button class="button" disabled={!canSave} onclick={() => void save()}
-          >{context.t('Save', 'Enregistrer')}</button
+          >{context.t('Save', 'Enregistrer', 'Speichern', 'Guardar', '保存')}</button
         >
       {/if}
     {/snippet}
@@ -251,7 +313,7 @@ dialog (Settings calls it on Esc).
         const m = ctxMenu;
         ctxMenu = null;
         if (m) openEdit(m.ka);
-      }}>{context.t('Edit', 'Modifier')}</button
+      }}>{context.t('Edit', 'Modifier', 'Bearbeiten', 'Editar', '編集')}</button
     >
   </ContextMenu>
 {/if}

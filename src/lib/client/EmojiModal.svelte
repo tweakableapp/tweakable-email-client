@@ -14,6 +14,7 @@ picking one - not by clicking the backdrop, like the other modals.
 =============================================================================-->
 <script lang="ts">
   import { getAppContext } from '$lib/common/context.svelte';
+  import type { Label } from '$lib/common/i18n';
 
   const context = getAppContext();
 
@@ -26,18 +27,51 @@ picking one - not by clicking the backdrop, like the other modals.
   } = $props();
 
   /**
-   * The category names (English, French).
+   * The category names, one text per language.
    */
-  const CAT_LABELS: Record<string, [string, string]> = {
-    smileys: ['Smileys', 'Émoticônes'],
-    people: ['People & gestures', 'Personnes et gestes'],
-    hearts: ['Hearts & symbols', 'Cœurs et symboles'],
-    nature: ['Animals & nature', 'Animaux et nature'],
-    food: ['Food & drink', 'Nourriture et boissons'],
-    activities: ['Activities & travel', 'Activités et voyages'],
-    objects: ['Objects', 'Objets'],
+  const CAT_LABELS: Record<string, Label> = {
+    smileys: { en: 'Smileys', fr: 'Émoticônes', de: 'Smileys', es: 'Caritas', ja: 'スマイリー' },
+    people: {
+      en: 'People & gestures',
+      fr: 'Personnes et gestes',
+      de: 'Personen & Gesten',
+      es: 'Personas y gestos',
+      ja: '人とジェスチャー',
+    },
+    hearts: {
+      en: 'Hearts & symbols',
+      fr: 'Cœurs et symboles',
+      de: 'Herzen & Symbole',
+      es: 'Corazones y símbolos',
+      ja: 'ハートと記号',
+    },
+    nature: {
+      en: 'Animals & nature',
+      fr: 'Animaux et nature',
+      de: 'Tiere & Natur',
+      es: 'Animales y naturaleza',
+      ja: '動物と自然',
+    },
+    food: {
+      en: 'Food & drink',
+      fr: 'Nourriture et boissons',
+      de: 'Essen & Trinken',
+      es: 'Comida y bebida',
+      ja: '食べ物と飲み物',
+    },
+    activities: {
+      en: 'Activities & travel',
+      fr: 'Activités et voyages',
+      de: 'Aktivitäten & Reisen',
+      es: 'Actividades y viajes',
+      ja: 'アクティビティと旅行',
+    },
+    objects: { en: 'Objects', fr: 'Objets', de: 'Objekte', es: 'Objetos', ja: 'オブジェクト' },
   };
-  const catLabel = (key: string) => context.t(...(CAT_LABELS[key] ?? [key, key]));
+  const catLabel = (key: string) => {
+    const label = CAT_LABELS[key];
+    return label ? context.t(label.en, label.fr, label.de, label.es, label.ja) : key;
+  };
 
   /**
    * Category key (see CAT_LABELS) -> its emoji, space separated.
@@ -129,15 +163,29 @@ picking one - not by clicking the backdrop, like the other modals.
     class="modal"
     role="dialog"
     aria-modal="true"
-    aria-label={context.t('Insert emoji', 'Insérer un émoji')}
+    aria-label={context.t(
+      'Insert emoji',
+      'Insérer un émoji',
+      'Emoji einfügen',
+      'Insertar emoji',
+      '絵文字を挿入',
+    )}
   >
     <header class="modal-head">
-      <h3 class="modal-title">{context.t('Insert emoji', 'Insérer un émoji')}</h3>
+      <h3 class="modal-title">
+        {context.t(
+          'Insert emoji',
+          'Insérer un émoji',
+          'Emoji einfügen',
+          'Insertar emoji',
+          '絵文字を挿入',
+        )}
+      </h3>
       <button
         class="modal-close"
         type="button"
         onclick={onclose}
-        aria-label={context.t('Close', 'Fermer')}>✕</button
+        aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
       >
     </header>
 

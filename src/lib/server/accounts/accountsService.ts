@@ -55,29 +55,90 @@ function cleanAccountInput(context: ContextServer, raw: any, creating: boolean):
     identities: Array.isArray(raw?.identities) ? raw.identities : [],
   };
   const t = context.t.bind(context);
-  if (!input.name) throw new Error(t('The account name is empty.', 'Le nom du compte est vide.'));
-  if (!input.server) throw new Error(t('The server name is empty.', 'Le nom du serveur est vide.'));
+  if (!input.name)
+    throw new Error(
+      t(
+        'The account name is empty.',
+        'Le nom du compte est vide.',
+        'Der Kontoname ist leer.',
+        'El nombre de la cuenta está vacío.',
+        'アカウント名が入力されていません。',
+      ),
+    );
+  if (!input.server)
+    throw new Error(
+      t(
+        'The server name is empty.',
+        'Le nom du serveur est vide.',
+        'Der Servername ist leer.',
+        'El nombre del servidor está vacío.',
+        'サーバー名が入力されていません。',
+      ),
+    );
   if (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535) {
-    throw new Error(t(`Invalid port: ${raw?.port}`, `Port invalide : ${raw?.port}`));
+    throw new Error(
+      t(
+        `Invalid port: ${raw?.port}`,
+        `Port invalide : ${raw?.port}`,
+        `Ungültiger Port: ${raw?.port}`,
+        `Puerto no válido: ${raw?.port}`,
+        `無効なポート：${raw?.port}`,
+      ),
+    );
   }
   if (!input.username)
-    throw new Error(t('The user name is empty.', "Le nom d'utilisateur est vide."));
+    throw new Error(
+      t(
+        'The user name is empty.',
+        "Le nom d'utilisateur est vide.",
+        'Der Benutzername ist leer.',
+        'El nombre de usuario está vacío.',
+        'ユーザー名が入力されていません。',
+      ),
+    );
   if (input.authMethod === 'password') {
     if (creating && !input.password) {
-      throw new Error(t('The password is empty.', 'Le mot de passe est vide.'));
+      throw new Error(
+        t(
+          'The password is empty.',
+          'Le mot de passe est vide.',
+          'Das Passwort ist leer.',
+          'La contraseña está vacía.',
+          'パスワードが入力されていません。',
+        ),
+      );
     }
   } else if (input.authMethod === 'oauth2') {
     if (!input.oauthClientId) {
-      throw new Error(t('The OAuth client ID is empty.', "L'identifiant client OAuth est vide."));
+      throw new Error(
+        t(
+          'The OAuth client ID is empty.',
+          "L'identifiant client OAuth est vide.",
+          'Die OAuth-Client-ID ist leer.',
+          'El ID de cliente OAuth está vacío.',
+          'OAuthクライアントIDが入力されていません。',
+        ),
+      );
     }
     if (creating && !input.oauthClientSecret) {
-      throw new Error(t('The OAuth client secret is empty.', 'Le secret client OAuth est vide.'));
+      throw new Error(
+        t(
+          'The OAuth client secret is empty.',
+          'Le secret client OAuth est vide.',
+          'Das OAuth-Client-Geheimnis ist leer.',
+          'El secreto de cliente OAuth está vacío.',
+          'OAuthクライアントシークレットが入力されていません。',
+        ),
+      );
     }
   } else {
     throw new Error(
       t(
         `Unknown sign-in method: ${input.authMethod}`,
         `Méthode de connexion inconnue : ${input.authMethod}`,
+        `Unbekannte Anmeldemethode: ${input.authMethod}`,
+        `Método de inicio de sesión desconocido: ${input.authMethod}`,
+        `不明なサインイン方式：${input.authMethod}`,
       ),
     );
   }
@@ -157,7 +218,15 @@ export type Creds =
 export async function accountCreds(context: ContextServer, account: Account): Promise<Creds> {
   const secrets = await getAccountSecrets(context, account.id);
   if (!secrets)
-    throw new Error(context.t('That account no longer exists.', "Ce compte n'existe plus."));
+    throw new Error(
+      context.t(
+        'That account no longer exists.',
+        "Ce compte n'existe plus.",
+        'Dieses Konto existiert nicht mehr.',
+        'Esa cuenta ya no existe.',
+        'そのアカウントはもう存在しません。',
+      ),
+    );
   if (account.authMethod === 'oauth2') {
     const s = openOauth(context, secrets.encOauth);
     if (!s.refreshToken) {
@@ -165,6 +234,9 @@ export async function accountCreds(context: ContextServer, account: Account): Pr
         context.t(
           'This account has never been authorized - run "Test IMAP" once.',
           "Ce compte n'a jamais été autorisé - lancez « Tester IMAP » une fois.",
+          'Dieses Konto wurde nie autorisiert - führe einmal „IMAP testen“ aus.',
+          'Esta cuenta nunca se ha autorizado - ejecuta “Probar IMAP” una vez.',
+          'このアカウントはまだ一度も承認されていません：「IMAPをテスト」を一度実行してください。',
         ),
       );
     }
@@ -180,6 +252,9 @@ export async function accountCreds(context: ContextServer, account: Account): Pr
       context.t(
         'This account has no stored password.',
         "Ce compte n'a aucun mot de passe enregistré.",
+        'Für dieses Konto ist kein Passwort gespeichert.',
+        'Esta cuenta no tiene ninguna contraseña guardada.',
+        'このアカウントにはパスワードが保存されていません。',
       ),
     );
   }
@@ -208,7 +283,7 @@ export async function authFor(
   const cached = tokenCache.get(accountId);
   if (cached && cached.expiresAt > Date.now()) return { kind: 'xoauth2', token: cached.token };
   try {
-    const t = await refresh(creds.clientId, creds.clientSecret, creds.refreshToken);
+    const t = await refresh(creds.clientId, creds.clientSecret, creds.refreshToken, context);
     tokenCache.set(accountId, { token: t.accessToken, expiresAt: Date.now() + TOKEN_TTL_MS });
     return { kind: 'xoauth2', token: t.accessToken };
   } catch (e) {
@@ -217,6 +292,9 @@ export async function authFor(
         context.t(
           'The stored authorization was rejected - run "Test IMAP" on this account to authorize it again.',
           "L'autorisation enregistrée a été refusée - lancez « Tester IMAP » sur ce compte pour l'autoriser de nouveau.",
+          'Die gespeicherte Autorisierung wurde abgelehnt - führe für dieses Konto „IMAP testen“ aus, um es erneut zu autorisieren.',
+          'Se rechazó la autorización guardada - ejecuta “Probar IMAP” en esta cuenta para volver a autorizarla.',
+          '保存された承認が拒否されました：このアカウントで「IMAPをテスト」を実行して、もう一度承認してください。',
         ),
         { cause: e },
       );
@@ -232,19 +310,40 @@ export function serverOf(context: ContextServer, account: Account): [string, num
   const host = account.server.trim();
   if (!host)
     throw new Error(
-      context.t('This account has no server name.', "Ce compte n'a pas de nom de serveur."),
+      context.t(
+        'This account has no server name.',
+        "Ce compte n'a pas de nom de serveur.",
+        'Dieses Konto hat keinen Servernamen.',
+        'Esta cuenta no tiene nombre de servidor.',
+        'このアカウントにはサーバー名がありません。',
+      ),
     );
   const user = account.username.trim();
   if (!user)
     throw new Error(
-      context.t('This account has no user name.', "Ce compte n'a pas de nom d'utilisateur."),
+      context.t(
+        'This account has no user name.',
+        "Ce compte n'a pas de nom d'utilisateur.",
+        'Dieses Konto hat keinen Benutzernamen.',
+        'Esta cuenta no tiene nombre de usuario.',
+        'このアカウントにはユーザー名がありません。',
+      ),
     );
   return [host, account.port, user];
 }
 
 export async function accountOrThrow(context: ContextServer, id: number): Promise<Account> {
   const a = await getAccount(context, id);
-  if (!a) throw new Error(context.t('That account no longer exists.', "Ce compte n'existe plus."));
+  if (!a)
+    throw new Error(
+      context.t(
+        'That account no longer exists.',
+        "Ce compte n'existe plus.",
+        'Dieses Konto existiert nicht mehr.',
+        'Esa cuenta ya no existe.',
+        'そのアカウントはもう存在しません。',
+      ),
+    );
   return a;
 }
 
@@ -261,13 +360,24 @@ async function testPassword(
 ): Promise<string> {
   if (input.password) return input.password;
   if (id === null)
-    throw new Error(context.t('No password to test with.', 'Aucun mot de passe à tester.'));
+    throw new Error(
+      context.t(
+        'No password to test with.',
+        'Aucun mot de passe à tester.',
+        'Kein Passwort zum Testen vorhanden.',
+        'No hay contraseña para probar.',
+        'テストに使うパスワードがありません。',
+      ),
+    );
   const enc = (await getAccountSecrets(context, id))?.encPassword ?? '';
   if (!enc)
     throw new Error(
       context.t(
         'This account has no stored password.',
         "Ce compte n'a aucun mot de passe enregistré.",
+        'Für dieses Konto ist kein Passwort gespeichert.',
+        'Esta cuenta no tiene ninguna contraseña guardada.',
+        'このアカウントにはパスワードが保存されていません。',
       ),
     );
   return unseal(context, enc);
@@ -288,7 +398,13 @@ async function testOauth(
   const clientSecret = input.oauthClientSecret || stored.clientSecret;
   if (!clientSecret)
     throw new Error(
-      context.t('The OAuth client secret is empty.', 'Le secret client OAuth est vide.'),
+      context.t(
+        'The OAuth client secret is empty.',
+        'Le secret client OAuth est vide.',
+        'Das OAuth-Client-Geheimnis ist leer.',
+        'El secreto de cliente OAuth está vacío.',
+        'OAuthクライアントシークレットが入力されていません。',
+      ),
     );
   return { clientSecret, refreshToken: stored.refreshToken };
 }
@@ -309,11 +425,20 @@ function logReport(kind: string, report: TestReport) {
  * token refresh).
  */
 const authorizeLabel = (context: ContextServer) =>
-  context.t('Authorize (OAuth2)', 'Autorisation (OAuth2)');
+  context.t(
+    'Authorize (OAuth2)',
+    'Autorisation (OAuth2)',
+    'Autorisieren (OAuth2)',
+    'Autorizar (OAuth2)',
+    '承認（OAuth2）',
+  );
 const refreshedDetail = (context: ContextServer) =>
   context.t(
     'refreshed access token from stored authorization',
     "jeton d'accès renouvelé à partir de l'autorisation enregistrée",
+    'Zugriffstoken aus gespeicherter Autorisierung erneuert',
+    'token de acceso renovado a partir de la autorización guardada',
+    '保存された承認からアクセストークンを更新しました',
   );
 
 /**
@@ -343,7 +468,12 @@ export async function accountTestConnection(
   try {
     if (secret.refreshToken) {
       try {
-        tokens = await refresh(input.oauthClientId, secret.clientSecret, secret.refreshToken);
+        tokens = await refresh(
+          input.oauthClientId,
+          secret.clientSecret,
+          secret.refreshToken,
+          context,
+        );
       } catch (e) {
         if (!(e instanceof OAuthInvalidGrant)) throw e;
         logWarn('oauth', 'stored authorization rejected, re-authorizing');
@@ -386,8 +516,17 @@ export async function accountTestConnection(
         ? context.t(
             'stored authorization expired - browser authorization complete',
             "l'autorisation enregistrée avait expiré - autorisation dans le navigateur terminée",
+            'gespeicherte Autorisierung abgelaufen - Autorisierung im Browser abgeschlossen',
+            'la autorización guardada había caducado - autorización en el navegador completada',
+            '保存された承認の期限が切れました：ブラウザーでの承認が完了しました',
           )
-        : context.t('browser authorization complete', 'autorisation dans le navigateur terminée'),
+        : context.t(
+            'browser authorization complete',
+            'autorisation dans le navigateur terminée',
+            'Autorisierung im Browser abgeschlossen',
+            'autorización en el navegador completada',
+            'ブラウザーでの承認が完了しました',
+          ),
   });
   if (id !== null && tokens.refreshToken) {
     await setEncOauth(context, id, sealOauth(context, secret.clientSecret, tokens.refreshToken));
@@ -410,7 +549,13 @@ export async function accountTestSmtp(
   const host = input.smtpServer;
   if (!host)
     throw new Error(
-      context.t('The SMTP server name is empty.', 'Le nom du serveur SMTP est vide.'),
+      context.t(
+        'The SMTP server name is empty.',
+        'Le nom du serveur SMTP est vide.',
+        'Der SMTP-Servername ist leer.',
+        'El nombre del servidor SMTP está vacío.',
+        'SMTPサーバー名が入力されていません。',
+      ),
     );
   const port = input.smtpPort;
   const user = input.username;
@@ -433,13 +578,16 @@ export async function accountTestSmtp(
       context.t(
         'This account has not been authorized yet - run "Test IMAP" once to authorize it, then test SMTP.',
         "Ce compte n'est pas encore autorisé - lancez « Tester IMAP » une fois pour l'autoriser, puis testez SMTP.",
+        'Dieses Konto wurde noch nicht autorisiert - führe einmal „IMAP testen“ aus, um es zu autorisieren, und teste dann SMTP.',
+        'Esta cuenta aún no se ha autorizado - ejecuta “Probar IMAP” una vez para autorizarla y luego prueba SMTP.',
+        'このアカウントはまだ承認されていません：「IMAPをテスト」を一度実行して承認してから、SMTPをテストしてください。',
       ),
     );
   }
   logInfo('smtp', `SMTP test (oauth2) -> ${host}:${port} as ${user}`);
   let token: string;
   try {
-    token = (await refresh(input.oauthClientId, secret.clientSecret, secret.refreshToken))
+    token = (await refresh(input.oauthClientId, secret.clientSecret, secret.refreshToken, context))
       .accessToken;
   } catch (e: any) {
     return {
@@ -453,6 +601,9 @@ export async function accountTestSmtp(
               ? context.t(
                   'stored authorization was rejected - run "Test IMAP" to authorize again',
                   "l'autorisation enregistrée a été refusée - lancez « Tester IMAP » pour autoriser de nouveau",
+                  'gespeicherte Autorisierung wurde abgelehnt - führe „IMAP testen“ aus, um erneut zu autorisieren',
+                  'se rechazó la autorización guardada - ejecuta “Probar IMAP” para volver a autorizar',
+                  '保存された承認が拒否されました：「IMAPをテスト」を実行して、もう一度承認してください',
                 )
               : String(e?.message ?? e),
         },

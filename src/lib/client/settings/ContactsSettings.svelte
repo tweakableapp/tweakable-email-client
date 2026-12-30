@@ -150,10 +150,20 @@ dialog (Settings calls it on Esc).
       contacts = sortContacts(res.contacts);
       importMsg = context.t(
         `Imported ${res.imported}, skipped ${res.skipped}.`,
-        `${res.imported} importé(s), ${res.skipped} ignoré(s).`,
+        `${res.imported} ${res.imported > 1 ? 'importés' : 'importé'}, ${res.skipped} ${res.skipped > 1 ? 'ignorés' : 'ignoré'}.`,
+        `Importiert: ${res.imported}, übersprungen: ${res.skipped}.`,
+        `Importados: ${res.imported}, omitidos: ${res.skipped}.`,
+        `${res.imported}件をインポートし、${res.skipped}件をスキップしました。`,
       );
     } catch (e) {
-      importMsg = context.t(`Import failed: ${String(e)}`, `Échec de l'importation : ${String(e)}`);
+      const reason = String(e);
+      importMsg = context.t(
+        `Import failed: ${reason}`,
+        `Échec de l'importation : ${reason}`,
+        `Import fehlgeschlagen: ${reason}`,
+        `Error al importar: ${reason}`,
+        `インポートに失敗しました：${reason}`,
+      );
     } finally {
       importing = false;
     }
@@ -173,17 +183,37 @@ dialog (Settings calls it on Esc).
 </script>
 
 <div class="a-set-head">
-  <h2>{context.t('Address book', "Carnet d'adresses")}</h2>
+  <h2>
+    {context.t(
+      'Address book',
+      "Carnet d'adresses",
+      'Adressbuch',
+      'Libreta de direcciones',
+      'アドレス帳',
+    )}
+  </h2>
   <div class="pane-actions">
     <button
       class="a-btn a-btn-ghost"
       type="button"
       disabled={importing}
       onclick={() => void importCsv()}
-      >{context.t('Import from TB CSV', 'Importer un CSV Thunderbird')}</button
+      >{context.t(
+        'Import from TB CSV',
+        'Importer un CSV Thunderbird',
+        'Aus TB-CSV importieren',
+        'Importar CSV de TB',
+        'Thunderbird CSVをインポート',
+      )}</button
     >
     <button class="pane-add" type="button" onclick={openNew}
-      >{context.t('+ Add contact', '+ Ajouter un contact')}</button
+      >{context.t(
+        '+ Add contact',
+        '+ Ajouter un contact',
+        '+ Kontakt hinzufügen',
+        '+ Añadir contacto',
+        '+ 連絡先を追加',
+      )}</button
     >
   </div>
 </div>
@@ -193,14 +223,27 @@ dialog (Settings calls it on Esc).
 <div class="a-field">
   {#if contacts.length === 0}
     <p class="a-empty">
-      {context.t('No contacts yet.', "Aucun contact pour l'instant.")}
+      {context.t(
+        'No contacts yet.',
+        "Aucun contact pour l'instant.",
+        'Noch keine Kontakte.',
+        'Aún no hay contactos.',
+        '連絡先はまだありません。',
+      )}
     </p>
   {:else}
     <ul class="account-list">
       {#each contacts as contact (contact.id)}
         <li ondblclick={() => openEdit(contact)} oncontextmenu={(e) => openCtxMenu(e, contact)}>
           <span class="acct-name"
-            >{contact.displayName.trim() || context.t('(no name)', '(sans nom)')}</span
+            >{contact.displayName.trim() ||
+              context.t(
+                '(no name)',
+                '(sans nom)',
+                '(ohne Namen)',
+                '(sin nombre)',
+                '（名前なし）',
+              )}</span
           >
           <span class="acct-idents">{contact.email}</span>
           {#if contact.notes.trim()}
@@ -220,33 +263,73 @@ dialog (Settings calls it on Esc).
   <SettingsDialog
     id="contact-title"
     title={editing
-      ? context.t('Edit contact', 'Modifier le contact')
-      : context.t('New contact', 'Nouveau contact')}
+      ? context.t(
+          'Edit contact',
+          'Modifier le contact',
+          'Kontakt bearbeiten',
+          'Editar contacto',
+          '連絡先を編集',
+        )
+      : context.t(
+          'New contact',
+          'Nouveau contact',
+          'Neuer Kontakt',
+          'Nuevo contacto',
+          '新しい連絡先',
+        )}
     onclose={() => (modalOpen = false)}
   >
     <div class="field">
-      <label for="contact-name">{context.t('Display name', 'Nom affiché')}</label>
+      <label for="contact-name"
+        >{context.t(
+          'Display name',
+          'Nom affiché',
+          'Anzeigename',
+          'Nombre para mostrar',
+          '表示名',
+        )}</label
+      >
       <input
         id="contact-name"
         type="text"
         use:focusIfEmpty
-        placeholder={context.t('e.g. Jane Doe', 'p. ex. Jeanne Tremblay')}
+        placeholder={context.t(
+          'e.g. Jane Doe',
+          'p. ex. Jeanne Tremblay',
+          'z. B. Max Mustermann',
+          'p. ej. María García',
+          '例：山田花子',
+        )}
         bind:value={newName}
         onkeydown={onEnterSave}
       />
     </div>
     <div class="field">
-      <label for="contact-email">{context.t('Email address', 'Adresse courriel')}</label>
+      <label for="contact-email"
+        >{context.t(
+          'Email address',
+          'Adresse courriel',
+          'E-Mail-Adresse',
+          'Dirección de correo',
+          'メールアドレス',
+        )}</label
+      >
       <input
         id="contact-email"
         type="email"
-        placeholder={context.t('jane@example.com', 'jeanne@example.com')}
+        placeholder={context.t(
+          'jane@example.com',
+          'jeanne@example.com',
+          'max@example.com',
+          'maria@example.com',
+          'hanako@example.com',
+        )}
         bind:value={newEmail}
         onkeydown={onEnterSave}
       />
     </div>
     <div class="field">
-      <label for="contact-notes">{context.t('Notes', 'Notes')}</label>
+      <label for="contact-notes">{context.t('Notes', 'Notes', 'Notizen', 'Notas', 'メモ')}</label>
       <!-- Free-text notes: Enter inserts a newline here, so it does NOT save
            (unlike the single-line fields above). -->
       <textarea
@@ -256,6 +339,9 @@ dialog (Settings calls it on Esc).
         placeholder={context.t(
           'Anything you want to remember about this contact',
           'Tout ce que vous voulez retenir sur ce contact',
+          'Alles, was du dir zu diesem Kontakt merken möchtest',
+          'Lo que quieras recordar sobre este contacto',
+          'この連絡先について覚えておきたいこと',
         )}
         bind:value={newNotes}></textarea>
     </div>
@@ -263,22 +349,28 @@ dialog (Settings calls it on Esc).
       {#if editing && confirmingDelete}
         <!-- Confirm step: the footer swaps to the question + Delete/Cancel. -->
         <span class="confirm-text"
-          >{context.t('Delete this contact?', 'Supprimer ce contact?')}</span
+          >{context.t(
+            'Delete this contact?',
+            'Supprimer ce contact?',
+            'Diesen Kontakt löschen?',
+            '¿Eliminar este contacto?',
+            'この連絡先を削除しますか？',
+          )}</span
         >
         <button class="button btn-danger" onclick={() => void remove()}
-          >{context.t('Delete', 'Supprimer')}</button
+          >{context.t('Delete', 'Supprimer', 'Löschen', 'Eliminar', '削除')}</button
         >
         <button class="button btn-secondary" onclick={() => (confirmingDelete = false)}
-          >{context.t('Cancel', 'Annuler')}</button
+          >{context.t('Cancel', 'Annuler', 'Abbrechen', 'Cancelar', 'キャンセル')}</button
         >
       {:else}
         {#if editing}
           <button class="button btn-danger delete" onclick={() => (confirmingDelete = true)}
-            >{context.t('Delete', 'Supprimer')}</button
+            >{context.t('Delete', 'Supprimer', 'Löschen', 'Eliminar', '削除')}</button
           >
         {/if}
         <button class="button" disabled={!canSave} onclick={() => void save()}
-          >{context.t('Save', 'Enregistrer')}</button
+          >{context.t('Save', 'Enregistrer', 'Speichern', 'Guardar', '保存')}</button
         >
       {/if}
     {/snippet}
@@ -294,7 +386,7 @@ dialog (Settings calls it on Esc).
         const m = ctxMenu;
         ctxMenu = null;
         if (m) openEdit(m.contact);
-      }}>{context.t('Edit', 'Modifier')}</button
+      }}>{context.t('Edit', 'Modifier', 'Bearbeiten', 'Editar', '編集')}</button
     >
   </ContextMenu>
 {/if}

@@ -57,7 +57,16 @@ export function feedsList(context: ContextServer): Promise<Feed[]> {
 function clean(context: ContextServer, raw: any): { name: string; url: string } {
   const name = String(raw?.name ?? '').trim();
   const url = String(raw?.url ?? '').trim();
-  if (!url) throw new Error(context.t('The feed URL is empty.', "L'URL du flux est vide."));
+  if (!url)
+    throw new Error(
+      context.t(
+        'The feed URL is empty.',
+        "L'URL du flux est vide.",
+        'Die Feed-URL ist leer.',
+        'La URL del canal está vacía.',
+        'フィードのURLが入力されていません。',
+      ),
+    );
   return { name, url };
 }
 

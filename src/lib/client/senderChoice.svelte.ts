@@ -38,7 +38,13 @@ export function scopeOptions(
     opts.push({
       key: address,
       primary: address,
-      desc: context.t('Only this exact address', 'Seulement cette adresse exacte'),
+      desc: context.t(
+        'Only this exact address',
+        'Seulement cette adresse exacte',
+        'Nur genau diese Adresse',
+        'Solo esta dirección exacta',
+        'このアドレスのみ',
+      ),
     });
   }
   if (scopes && !scopes.isFreemail) {
@@ -51,7 +57,13 @@ export function scopeOptions(
       opts.push({
         key: d,
         primary: d,
-        desc: context.t('Any sender at this domain', 'Tout expéditeur de ce domaine'),
+        desc: context.t(
+          'Any sender at this domain',
+          'Tout expéditeur de ce domaine',
+          'Jeder Absender dieser Domain',
+          'Cualquier remitente de este dominio',
+          'このドメインのすべての差出人',
+        ),
       });
     }
   }

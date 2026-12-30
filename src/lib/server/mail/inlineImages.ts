@@ -21,6 +21,7 @@
 
 import { createHash } from 'node:crypto';
 import { INLINE_IMAGE_PATH } from '../../common/inlineImagePath';
+import type { Translator } from '../../common/translator';
 
 /**
  * The most bytes the store keeps, all images together. Past it the oldest
@@ -36,12 +37,12 @@ const store = new Map<string, { bytes: Buffer; type: string }>();
 let totalBytes = 0;
 
 /**
- * Decode a `data:` URL into its bytes and its MIME type (lowercase, without
- * parameters). Throws on a malformed one.
+ * A `data:` URL's bytes and MIME type (lowercase, without parameters), or null
+ * when it is not one.
  */
-export function decodeDataUrl(src: string): [Buffer, string] {
+function parseDataUrl(src: string): [Buffer, string] | null {
   const comma = src.indexOf(',');
-  if (!/^data:/i.test(src) || comma < 0) throw new Error('malformed data URL');
+  if (!/^data:/i.test(src) || comma < 0) return null;
   const meta = src.slice(5, comma);
   const data = src.slice(comma + 1);
   const mime = meta.split(';')[0].trim().toLowerCase();
@@ -52,12 +53,34 @@ export function decodeDataUrl(src: string): [Buffer, string] {
 }
 
 /**
+ * Decode a `data:` URL into its bytes and its MIME type. Throws on a malformed
+ * one, worded by `tr` (a "Save image" shows it).
+ */
+export function decodeDataUrl(tr: Translator, src: string): [Buffer, string] {
+  const parsed = parseDataUrl(src);
+  if (!parsed)
+    throw new Error(
+      tr.t(
+        'malformed data URL',
+        'URL de données mal formée',
+        'fehlerhafte Daten-URL',
+        'URL de datos mal formada',
+        '形式が正しくないデータURL',
+      ),
+    );
+  return parsed;
+}
+
+/**
  * Keep an inline image and return its token. Only an image (`data:image/...`)
- * is accepted: anything else could not show in an <img> anyway.
+ * is accepted: anything else could not show in an <img> anyway. Its errors
+ * only reach the console (the page calls it leniently), so they stay English.
  */
 export function registerInlineImage(dataUrl: string): string {
-  const [bytes, type] = decodeDataUrl(dataUrl);
-  if (!type.startsWith('image/') || bytes.length === 0) throw new Error('not an inline image');
+  const image = parseDataUrl(dataUrl);
+  if (!image || !image[1].startsWith('image/') || image[0].length === 0)
+    throw new Error('not an inline image');
+  const [bytes, type] = image;
   const token = createHash('sha256').update(type).update('\n').update(bytes).digest('hex');
   const known = store.get(token);
   if (known) {

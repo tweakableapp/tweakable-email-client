@@ -15,6 +15,11 @@ The popover closes on Escape, on a click outside it, or on toggling the badge.
 Reusable: pass the glyph, the label, and the value.
 =============================================================================-->
 <script lang="ts">
+  import { getAppContext } from '$lib/common/context.svelte';
+  import { listText } from '$lib/common/format';
+
+  const context = getAppContext();
+
   /**
    * `value` may be a single string or a list (e.g. all recipients). `glyph` is
    * a text character; pass `icon="users"` instead to render the built-in users
@@ -33,7 +38,20 @@ Reusable: pass the glyph, the label, and the value.
   } = $props();
 
   const items = $derived(Array.isArray(value) ? value : [value]);
-  const tooltip = $derived(`${label}: ${items.join('\n')}`);
+  /**
+   * The button's "<label>: <values>" for screen readers, written the
+   * language's way.
+   */
+  const ariaLabel = $derived.by(() => {
+    const values = listText(context, items);
+    return context.t(
+      `${label}: ${values}`,
+      `${label} : ${values}`,
+      `${label}: ${values}`,
+      `${label}: ${values}`,
+      `${label}：${values}`,
+    );
+  });
 
   /**
    * fallback for the right-edge clamp, before the popover is measured
@@ -109,7 +127,7 @@ Reusable: pass the glyph, the label, and the value.
     class:open
     type="button"
     bind:this={btnEl}
-    aria-label={tooltip}
+    aria-label={ariaLabel}
     onclick={toggle}
   >
     {#if icon === 'users'}

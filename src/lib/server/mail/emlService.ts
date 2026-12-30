@@ -104,7 +104,13 @@ function readEml(context: ContextServer, file: string): Buffer {
     size = fs.statSync(file).size;
   } catch {
     throw new Error(
-      context.t(`Cannot read the file "${name}".`, `Impossible de lire le fichier « ${name} ».`),
+      context.t(
+        `Cannot read the file "${name}".`,
+        `Impossible de lire le fichier « ${name} ».`,
+        `Die Datei „${name}“ kann nicht gelesen werden.`,
+        `No se puede leer el archivo “${name}”.`,
+        `ファイル「${name}」を読み取れません。`,
+      ),
     );
   }
   if (size > MAX_EML_BYTES) {
@@ -112,6 +118,9 @@ function readEml(context: ContextServer, file: string): Buffer {
       context.t(
         `"${name}" is too big to be a message (over 100 MB).`,
         `« ${name} » est trop gros pour être un message (plus de 100 Mo).`,
+        `„${name}“ ist zu groß für eine Nachricht (über 100 MB).`,
+        `“${name}” es demasiado grande para ser un mensaje (más de 100 MB).`,
+        `「${name}」はメッセージとしては大きすぎます（100 MB超）。`,
       ),
     );
   }
@@ -121,6 +130,9 @@ function readEml(context: ContextServer, file: string): Buffer {
       context.t(
         `"${name}" is not an email message (.eml) file.`,
         `« ${name} » n'est pas un fichier de message courriel (.eml).`,
+        `„${name}“ ist keine E-Mail-Datei (.eml).`,
+        `“${name}” no es un archivo de mensaje de correo (.eml).`,
+        `「${name}」はメールメッセージ（.eml）ファイルではありません。`,
       ),
     );
   }
@@ -193,10 +205,14 @@ async function appendAll(
   const account = await accountOrThrow(context, accountId);
   const folder = await repo.folderByRole(context, account.id, role);
   if (!folder) {
+    const folderName = roleLabel(context, role);
     throw new Error(
       context.t(
-        `"${account.name}" has no ${roleLabel(context, role)} folder yet - press Update to detect it first.`,
-        `« ${account.name} » n'a pas encore de dossier ${roleLabel(context, role)} - appuyez sur Mettre à jour pour le détecter.`,
+        `"${account.name}" has no ${folderName} folder yet - press Update to detect it first.`,
+        `« ${account.name} » n'a pas encore de dossier ${folderName} - appuyez sur Mettre à jour pour le détecter.`,
+        `„${account.name}“ hat noch keinen Ordner „${folderName}“ - klicke zuerst auf „Aktualisieren“, um ihn zu erkennen.`,
+        `“${account.name}” aún no tiene la carpeta “${folderName}”: pulsa “Actualizar” para detectarla primero.`,
+        `「${account.name}」にはまだ${folderName}フォルダーがありません：先に「更新」を押して検出してください。`,
       ),
     );
   }
@@ -204,14 +220,15 @@ async function appendAll(
   const known = new Set(await repo.folderUids(context, folder.id));
   const dated = await Promise.all(
     messages.map(async (raw) => {
-      const secs = (await parseHeaderBlock(raw)).sentDate;
+      const secs = (await parseHeaderBlock(raw, context)).sentDate;
       return { raw, date: secs > 0 ? new Date(secs * 1000) : null };
     }),
   );
   const [appendUids, pass] = await withSession(context, account, async (client) => {
     const uids: (number | null)[] = [];
-    for (const m of dated) uids.push(await appendImported(client, folder.name, m.raw, m.date));
-    return [uids, await syncFolder(client, folder.name, uidValidity, known)] as const;
+    for (const m of dated)
+      uids.push(await appendImported(client, folder.name, m.raw, m.date, context));
+    return [uids, await syncFolder(client, folder.name, uidValidity, known, context)] as const;
   });
   // Where each message landed: the uid the server reported, when the folder now
   // holds it; else the newcomer with its Message-ID. null = it is not in the
@@ -250,17 +267,61 @@ async function appendAll(
   );
   return {
     imported,
-    warning: context.t(
-      `The server accepted ${missing === 1 ? 'the message' : `${missing} messages`}, but ${missing === 1 ? 'it does' : 'they do'} not appear in this folder. ` +
-        'This happens when the mailbox already holds the same message in another folder: Gmail, ' +
-        'for one, keeps a single copy of each message. If it is still in the Trash or Spam, ' +
-        'restore it from there, or delete it permanently first and import again.',
-      `Le serveur a accepté ${missing === 1 ? 'le message' : `${missing} messages`}, mais ${missing === 1 ? "il n'apparaît" : "ils n'apparaissent"} pas dans ce dossier. ` +
-        'Cela arrive quand la boîte aux lettres contient déjà ce même message dans un autre ' +
-        "dossier : Gmail, par exemple, ne garde qu'un seul exemplaire de chaque message. " +
-        "S'il est encore dans la Corbeille ou les Pourriels, restaurez-le depuis là, ou " +
-        'supprimez-le définitivement puis importez de nouveau.',
-    ),
+    // One whole text per count: a sentence built from English pieces cannot
+    // be translated.
+    warning:
+      missing === 1
+        ? context.t(
+            'The server accepted the message, but it does not appear in this folder. This ' +
+              'happens when the mailbox already holds the same message in another folder: ' +
+              'Gmail, for one, keeps a single copy of each message. If it is still in the Trash ' +
+              'or Spam, restore it from there, or delete it permanently first and import again.',
+            "Le serveur a accepté le message, mais il n'apparaît pas dans ce dossier. Cela " +
+              'arrive quand la boîte aux lettres contient déjà ce même message dans un autre ' +
+              "dossier : Gmail, par exemple, ne garde qu'un seul exemplaire de chaque message. " +
+              "S'il est encore dans la Corbeille ou les Pourriels, restaurez-le depuis là, ou " +
+              'supprimez-le définitivement puis importez de nouveau.',
+            'Der Server hat die Nachricht angenommen, aber sie erscheint nicht in diesem ' +
+              'Ordner. Das passiert, wenn das Postfach dieselbe Nachricht schon in einem anderen ' +
+              'Ordner hat: Gmail zum Beispiel behält nur eine Kopie jeder Nachricht. Wenn sie ' +
+              'noch im Papierkorb oder im Spam-Ordner liegt, stelle sie von dort wieder her oder lösche ' +
+              'sie zuerst endgültig und importiere sie erneut.',
+            'El servidor aceptó el mensaje, pero no aparece en esta carpeta. Esto ocurre ' +
+              'cuando el buzón ya contiene el mismo mensaje en otra carpeta: Gmail, por ' +
+              'ejemplo, guarda una sola copia de cada mensaje. Si aún está en la Papelera o en ' +
+              'Spam, restáuralo desde allí, o elimínalo definitivamente primero y vuelve a ' +
+              'importarlo.',
+            'サーバーはメッセージを受け付けましたが、このフォルダーに表示されません。メールボックスの別の' +
+              'フォルダーに同じメッセージがすでにある場合に起こります（たとえばGmailは各メッセージを' +
+              '1通だけ保持します）。まだごみ箱か迷惑メールにある場合は、そこから復元するか、先に完全に' +
+              '削除してからもう一度インポートしてください。',
+          )
+        : context.t(
+            `The server accepted ${missing} messages, but they do not appear in this folder. ` +
+              'This happens when the mailbox already holds the same messages in another ' +
+              'folder: Gmail, for one, keeps a single copy of each message. If they are still ' +
+              'in the Trash or Spam, restore them from there, or delete them permanently first ' +
+              'and import again.',
+            `Le serveur a accepté ${missing} messages, mais ils n'apparaissent pas dans ce ` +
+              'dossier. Cela arrive quand la boîte aux lettres contient déjà ces mêmes messages ' +
+              "dans un autre dossier : Gmail, par exemple, ne garde qu'un seul exemplaire de " +
+              "chaque message. S'ils sont encore dans la Corbeille ou les Pourriels, " +
+              'restaurez-les depuis là, ou supprimez-les définitivement puis importez de nouveau.',
+            `Der Server hat ${missing} Nachrichten angenommen, aber sie erscheinen nicht in ` +
+              'diesem Ordner. Das passiert, wenn das Postfach dieselben Nachrichten schon in ' +
+              'einem anderen Ordner hat: Gmail zum Beispiel behält nur eine Kopie jeder ' +
+              'Nachricht. Wenn sie noch im Papierkorb oder im Spam-Ordner liegen, stelle sie von ' +
+              'dort wieder her oder lösche sie zuerst endgültig und importiere sie erneut.',
+            `El servidor aceptó ${missing} mensajes, pero no aparecen en esta carpeta. Esto ` +
+              'ocurre cuando el buzón ya contiene los mismos mensajes en otra carpeta: Gmail, ' +
+              'por ejemplo, guarda una sola copia de cada mensaje. Si aún están en la Papelera ' +
+              'o en Spam, restáuralos desde allí, o elimínalos definitivamente primero y vuelve ' +
+              'a importarlos.',
+            `サーバーは${missing}通のメッセージを受け付けましたが、このフォルダーに表示されません。` +
+              'メールボックスの別のフォルダーに同じメッセージがすでにある場合に起こります（たとえば' +
+              'Gmailは各メッセージを1通だけ保持します）。まだごみ箱か迷惑メールにある場合は、' +
+              'そこから復元するか、先に完全に削除してからもう一度インポートしてください。',
+          ),
   };
 }
 
@@ -286,6 +347,9 @@ function openEmlOrThrow(context: ContextServer, token: string): OpenEml {
       context.t(
         'This message file is no longer open - open it again.',
         "Ce fichier de message n'est plus ouvert - ouvrez-le de nouveau.",
+        'Diese Nachrichtendatei ist nicht mehr geöffnet - öffne sie erneut.',
+        'Este archivo de mensaje ya no está abierto - vuelve a abrirlo.',
+        'このメッセージファイルはもう開かれていません：もう一度開いてください。',
       ),
     );
   }
@@ -298,7 +362,7 @@ function openEmlOrThrow(context: ContextServer, token: string): OpenEml {
  */
 export async function emlOpen(context: ContextServer, file: string) {
   const raw = readEml(context, file);
-  const [head, parsed] = await Promise.all([parseHeaderBlock(raw), parseBody(raw)]);
+  const [head, parsed] = await Promise.all([parseHeaderBlock(raw, context), parseBody(raw)]);
   const token = crypto.randomBytes(12).toString('hex');
   opened.set(token, { name: path.basename(file), raw, parsed });
   while (opened.size > MAX_OPEN) opened.delete(opened.keys().next().value as string);

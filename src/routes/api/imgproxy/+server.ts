@@ -6,13 +6,17 @@
 // only this proxy.
 //==============================================================================
 
+import { ContextServer } from '$lib/server/context';
 import { decodeProxyTarget, fetchImage, ProxyError } from '$lib/server/mail/imgproxy';
 import { errText, logWarn } from '$lib/server/log';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url }) => {
   try {
-    const [bytes, type] = await fetchImage(decodeProxyTarget(url.searchParams.get('u')));
+    // An English context: the error only reaches the log (an <img> shows no
+    // text).
+    const context = ContextServer.createBasic();
+    const [bytes, type] = await fetchImage(context, decodeProxyTarget(url.searchParams.get('u')));
     return new Response(new Uint8Array(bytes), {
       headers: { 'content-type': type, 'cache-control': 'private, max-age=3600' },
     });

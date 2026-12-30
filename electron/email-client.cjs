@@ -45,9 +45,9 @@ const { createUnreadTray, TRAY_ICON } = require('./unread-tray.cjs');
 /**
  * The email client's main-process pieces. From main.cjs: its preferences
  * (`prefs` / `savePrefs`: app-prefs.json, where the dialogs remember their
- * folders), its translator `t(en, fr)` and `quitLabel()`, the app's name / icon
- * path / dist root, and getters + helpers for its window and backend
- * (`getMainWindow`, `getBackendPort`, `backendUrl`, `currentZoom`,
+ * folders), its translator `t(en, fr, de, es, ja)` and `quitLabel()`, the app's
+ * name / icon path / dist root, and getters + helpers for its window and
+ * backend (`getMainWindow`, `getBackendPort`, `backendUrl`, `currentZoom`,
  * `forwardPageConsole`, `snapOnResizeSettled`, `showWindow`, `summonMarker`,
  * `isQuitting`).
  */
@@ -207,10 +207,22 @@ function createEmailClient({
   // The tray menu, in the app's language (setLang redraws it).
   function trayMenuItems() {
     return [
-      { label: t(`Show ${appName}`, `Afficher ${appName}`), click: () => showWindow() },
+      {
+        label: t(
+          `Show ${appName}`,
+          `Afficher ${appName}`,
+          `${appName} anzeigen`,
+          `Mostrar ${appName}`,
+          `${appName}を表示`,
+        ),
+        click: () => showWindow(),
+      },
       // Summon the Tweakable assistant (same stdout marker the titlebar button
       // uses).
-      { label: t('Assistant', 'Assistant'), click: () => console.log(summonMarker()) },
+      {
+        label: t('Assistant', 'Assistant', 'Assistent', 'Asistente', 'アシスタント'),
+        click: () => console.log(summonMarker()),
+      },
       { separator: true },
       { label: quitLabel(), click: () => app.quit() },
     ];
@@ -326,17 +338,29 @@ function createEmailClient({
       }
       // Editable text or a selection anywhere else: the usual edit menu.
       if (params.isEditable || (params.selectionText && params.selectionText.trim())) {
-        const copy = { role: 'copy', label: t('Copy', 'Copier') };
+        const copy = { role: 'copy', label: t('Copy', 'Copier', 'Kopieren', 'Copiar', 'コピー') };
         const template = params.isEditable
           ? [
-              { role: 'undo', label: t('Undo', 'Annuler') },
-              { role: 'redo', label: t('Redo', 'Rétablir') },
+              {
+                role: 'undo',
+                label: t('Undo', 'Annuler', 'Rückgängig machen', 'Deshacer', '元に戻す'),
+              },
+              { role: 'redo', label: t('Redo', 'Rétablir', 'Wiederholen', 'Rehacer', 'やり直す') },
               { type: 'separator' },
-              { role: 'cut', label: t('Cut', 'Couper') },
+              { role: 'cut', label: t('Cut', 'Couper', 'Ausschneiden', 'Cortar', '切り取り') },
               copy,
-              { role: 'paste', label: t('Paste', 'Coller') },
+              { role: 'paste', label: t('Paste', 'Coller', 'Einfügen', 'Pegar', '貼り付け') },
               { type: 'separator' },
-              { role: 'selectAll', label: t('Select all', 'Tout sélectionner') },
+              {
+                role: 'selectAll',
+                label: t(
+                  'Select all',
+                  'Tout sélectionner',
+                  'Alles auswählen',
+                  'Seleccionar todo',
+                  'すべてを選択',
+                ),
+              },
             ]
           : [copy];
         Menu.buildFromTemplate(template).popup({ window: win });
@@ -459,6 +483,9 @@ function createEmailClient({
     const why = t(
       'No printer is installed: save the message as a PDF',
       "Aucune imprimante n'est installée : enregistrer le message en PDF",
+      'Kein Drucker installiert: Nachricht als PDF speichern',
+      'No hay ninguna impresora instalada: guarda el mensaje como PDF',
+      'プリンターがインストールされていません：メッセージをPDFとして保存してください',
     );
     const r = await dialog.showSaveDialog(parent && !parent.isDestroyed() ? parent : undefined, {
       title: why,
@@ -486,7 +513,7 @@ function createEmailClient({
       .replace(/[. ]+$/, '')
       .slice(0, 100)
       .trim();
-    return clean || t('Message', 'Message');
+    return clean || t('Message', 'Message', 'Nachricht', 'Mensaje', 'メッセージ');
   }
 
   // --- the compose window ("New message" / Reply / Forward / Continue a draft)
@@ -501,6 +528,18 @@ function createEmailClient({
   // really close.
   let composeWindow = null;
   let composePrefill = null;
+
+  // The compose window's neutral OS title (taskbar / Alt-Tab), in the app's
+  // language (setLang retitles an open window).
+  function composeTitle() {
+    return t(
+      `${appName} - Message`,
+      `${appName} - Message`,
+      `${appName} - Nachricht`,
+      `${appName} - Mensaje`,
+      `${appName}：メッセージ`,
+    );
+  }
   let composeCloseApproved = false;
   let closeMainAfterCompose = false;
 
@@ -532,11 +571,11 @@ function createEmailClient({
         ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 13, y: 10 } }
         : { frame: false }),
       show: false,
-      // A neutral OS title (taskbar): it is set once here and the page cannot
-      // change it (page-title-updated is blocked below), so it does not name
-      // the kind - the window's own titlebar says "- New message" / "- Reply" /
-      // "- Forward". "Message" is the same in French.
-      title: `${appName} - Message`,
+      // A neutral OS title (taskbar): only this process sets it, the page
+      // cannot change it (page-title-updated is blocked below), so it does not
+      // name the kind - the window's own titlebar says "- New message",
+      // "- Reply" or "- Forward".
+      title: composeTitle(),
       icon,
       backgroundColor: windowBackground(),
       webPreferences: webPreferences(),
@@ -718,10 +757,12 @@ function createEmailClient({
     applyZoom,
     registerIpc,
     /**
-     * The app's language changed: redraw the tray menu in it.
+     * The app's language changed: redraw the tray menu and retitle the compose
+     * window in it.
      */
     setLang() {
       unreadTray?.setMenu(trayMenuItems());
+      if (composeWindow && !composeWindow.isDestroyed()) composeWindow.setTitle(composeTitle());
     },
     /**
      * The app is quitting: drop the tray icon before the process goes.

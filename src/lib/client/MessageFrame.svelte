@@ -513,13 +513,22 @@
   <!-- First open of this message: its body is being fetched from the server
        (the sync only stored headers). Later opens are local. -->
   <p class="read-placeholder">
-    {context.t('Downloading the message…', 'Téléchargement du message…')}
+    {context.t(
+      'Downloading the message…',
+      'Téléchargement du message…',
+      'Nachricht wird heruntergeladen…',
+      'Descargando el mensaje…',
+      'メッセージをダウンロードしています…',
+    )}
   </p>
 {:else if error}
   <p class="read-placeholder read-error">
     {context.t(
       `Could not download this message: ${error}`,
       `Impossible de télécharger ce message : ${error}`,
+      `Diese Nachricht konnte nicht heruntergeladen werden: ${error}`,
+      `No se pudo descargar este mensaje: ${error}`,
+      `このメッセージをダウンロードできませんでした：${error}`,
     )}
   </p>
 {:else if html.trim()}
@@ -537,10 +546,13 @@
           >{context.t(
             'Images in this message were not displayed, to protect your privacy.',
             "Les images de ce message n'ont pas été affichées, pour protéger votre vie privée.",
+            'Bilder in dieser Nachricht wurden zum Schutz deiner Privatsphäre nicht angezeigt.',
+            'Las imágenes de este mensaje no se mostraron, para proteger tu privacidad.',
+            'プライバシー保護のため、このメッセージの画像は表示されていません。',
           )}</span
         >
         <button class="remote-allow" onclick={onRequestAllowRemote}
-          >{context.t('Allow', 'Autoriser')}</button
+          >{context.t('Allow', 'Autoriser', 'Erlauben', 'Permitir', '許可')}</button
         >
       </div>
     {/if}
@@ -556,7 +568,13 @@
           <iframe
             class="read-html"
             style="--z: {zoom}"
-            title={context.t('Message content', 'Contenu du message')}
+            title={context.t(
+              'Message content',
+              'Contenu du message',
+              'Nachrichteninhalt',
+              'Contenido del mensaje',
+              'メッセージの内容',
+            )}
             sandbox=""
             referrerpolicy="no-referrer"
             srcdoc={frameDoc.html}

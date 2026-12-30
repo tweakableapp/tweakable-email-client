@@ -76,7 +76,13 @@ Settings dialog.
   class:over-settings={layer === 'settings'}
   role="button"
   tabindex="-1"
-  aria-label={context.t('Close the menu', 'Fermer le menu')}
+  aria-label={context.t(
+    'Close the menu',
+    'Fermer le menu',
+    'Menü schließen',
+    'Cerrar el menú',
+    'メニューを閉じる',
+  )}
   onclick={onclose}
   oncontextmenu={(e) => {
     e.preventDefault();

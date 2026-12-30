@@ -6,6 +6,7 @@
 //==============================================================================
 
 import { describe, expect, it } from 'vitest';
+import { ContextServer } from '../context';
 import { decodeDataUrl, inlineImage, inlineImageToken, registerInlineImage } from './inlineImages';
 import { decodeImageSource } from './imgproxy';
 
@@ -19,22 +20,29 @@ function dataUrl(type: string, bytes: Buffer): string {
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]);
 
 /**
- * A server context in English (decodeImageSource words its errors with it).
+ * A server context in English (decodeImageSource / decodeDataUrl word their
+ * errors with it).
  */
 const EN = { t: (en: string) => en };
 
 describe('decodeDataUrl', () => {
   it('decodes base64 and percent-encoded data URLs, MIME lowercased', () => {
-    expect(decodeDataUrl(dataUrl('IMAGE/JPEG', JPEG))).toEqual([JPEG, 'image/jpeg']);
-    expect(decodeDataUrl('data:image/svg+xml,%3Csvg%2F%3E')).toEqual([
+    expect(decodeDataUrl(EN, dataUrl('IMAGE/JPEG', JPEG))).toEqual([JPEG, 'image/jpeg']);
+    expect(decodeDataUrl(EN, 'data:image/svg+xml,%3Csvg%2F%3E')).toEqual([
       Buffer.from('<svg/>'),
       'image/svg+xml',
     ]);
   });
 
   it('refuses what is not a data URL', () => {
-    expect(() => decodeDataUrl('https://example.com/a.png')).toThrow();
-    expect(() => decodeDataUrl('data:image/png;base64')).toThrow();
+    expect(() => decodeDataUrl(EN, 'https://example.com/a.png')).toThrow();
+    expect(() => decodeDataUrl(EN, 'data:image/png;base64')).toThrow();
+  });
+
+  it("words a malformed one's error in the user's language", () => {
+    expect(() => decodeDataUrl(ContextServer.createBasic('de'), 'data:image/png;base64')).toThrow(
+      'fehlerhafte Daten-URL',
+    );
   });
 });
 

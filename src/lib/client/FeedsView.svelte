@@ -18,6 +18,7 @@
 
   import { onMount, tick, untrack } from 'svelte';
   import { getAppContext } from '$lib/common/context.svelte';
+  import { FULL_DATE, formatDateIn, listDate } from '$lib/common/dateLocale';
   import { invoke, listen } from '$lib/client/backend';
   import MessageList from '$lib/client/MessageList.svelte';
   import ReadingPane from '$lib/client/ReadingPane.svelte';
@@ -99,24 +100,12 @@
   let listBody = $state<HTMLElement | null>(null);
 
   /**
-   * List date = the fixed `YYYY-MM-DD, HH:MM` (24h) mail uses, so the two lists
-   * read identically; a fuller date (with month name) for the meta row,
+   * The list's date: the mail list's (listDate), so the two lists read
+   * identically; a fuller date (with the month's name) for the meta row,
    * matching the mail reading-pane header.
    */
-  function formatDate(secs: number): string {
-    const d = new Date(secs * 1000);
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}, ${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
-  const dateFmtFull = new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  const formatDateFull = (secs: number) => dateFmtFull.format(new Date(secs * 1000));
+  const formatDate = (secs: number) => listDate(context, secs);
+  const formatDateFull = (secs: number) => formatDateIn(context.getCurrentLang(), secs, FULL_DATE);
 
   /**
    * Normalize a feed item to the shared list-row shape. In the unified view the
@@ -127,7 +116,9 @@
     return {
       id: it.id,
       hasAttachment: false,
-      subject: it.title || context.t('(untitled)', '(sans titre)'),
+      subject:
+        it.title ||
+        context.t('(untitled)', '(sans titre)', '(ohne Titel)', '(sin título)', '（タイトルなし）'),
       sender: feedId === null ? it.feedName : it.author || it.feedName,
       date: it.published,
       unread: it.unread,
@@ -303,7 +294,16 @@
              the mail list header. A full-colour brand icon, so an <img> (not an
              inline currentColor SVG like the mail folder). -->
         <img class="fl-icon" src="/images/feed.svg" alt="" aria-hidden="true" />
-        <span class="fl-text">{title || context.t('All feeds', 'Tous les flux')}</span>
+        <span class="fl-text"
+          >{title ||
+            context.t(
+              'All feeds',
+              'Tous les flux',
+              'Alle Feeds',
+              'Todos los canales',
+              'すべてのフィード',
+            )}</span
+        >
       </h2>
     </header>
     <div class="section-body" bind:this={listBody}>
@@ -319,6 +319,9 @@
         emptyText={context.t(
           'No items yet. Press "Update" to fetch.',
           "Aucun article pour l'instant. Appuyez sur « Mettre à jour » pour les relever.",
+          'Noch keine Einträge. Klicke auf „Aktualisieren“, um sie abzurufen.',
+          'Aún no hay elementos. Pulsa “Actualizar” para obtenerlos.',
+          '記事はまだありません。「更新」を押して取得してください。',
         )}
         {formatDate}
         onsort={sortBy}
@@ -337,7 +340,13 @@
       role="separator"
       aria-orientation="horizontal"
       onpointerdown={resizeList}
-      use:tip={context.t('Drag to resize', 'Glisser pour redimensionner')}
+      use:tip={context.t(
+        'Drag to resize',
+        'Glisser pour redimensionner',
+        'Ziehen, um die Größe zu ändern',
+        'Arrastra para cambiar el tamaño',
+        'ドラッグしてサイズを変更',
+      )}
     ></div>
   </div>
 
@@ -351,8 +360,15 @@
     {onmsgzoom}
     {onbodyel}
     open={!!selected}
-    subject={selected?.title || context.t('(untitled)', '(sans titre)')}
-    emptyText={context.t('Select an item to read it.', 'Choisissez un article pour le lire.')}
+    subject={selected?.title ||
+      context.t('(untitled)', '(sans titre)', '(ohne Titel)', '(sin título)', '（タイトルなし）')}
+    emptyText={context.t(
+      'Select an item to read it.',
+      'Choisissez un article pour le lire.',
+      'Wähle einen Eintrag aus, um ihn zu lesen.',
+      'Selecciona un elemento para leerlo.',
+      '記事を選択すると表示されます。',
+    )}
     html={selected?.contentHtml ?? ''}
     remoteAllowed={true}
     frameKey={selected ? `feed:${selected.id}` : ''}
@@ -364,13 +380,19 @@
              Reply). -->
         {#if selected.link}
           <button class="section-action primary" onclick={openOriginal}
-            >{context.t('Open original', "Ouvrir l'original")}</button
+            >{context.t(
+              'Open original',
+              "Ouvrir l'original",
+              'Original öffnen',
+              'Abrir el original',
+              '元のページを開く',
+            )}</button
           >
         {/if}
         <!-- Source: the item's raw HTML (shown directly in the same modal mail
              uses for a message's raw source). -->
         <button class="section-action" onclick={() => (sourceOpen = true)}
-          >{context.t('Source', 'Source')}</button
+          >{context.t('Source', 'Source', 'Quelltext', 'Código fuente', 'ソース')}</button
         >
       {/if}
     {/snippet}
@@ -405,8 +427,20 @@
           if (m) void setItemRead(m.item, m.item.unread);
         }}
         >{itemMenu.item.unread
-          ? context.t('Mark as read', 'Marquer comme lu')
-          : context.t('Mark as unread', 'Marquer comme non lu')}</button
+          ? context.t(
+              'Mark as read',
+              'Marquer comme lu',
+              'Als gelesen markieren',
+              'Marcar como leído',
+              '既読にする',
+            )
+          : context.t(
+              'Mark as unread',
+              'Marquer comme non lu',
+              'Als ungelesen markieren',
+              'Marcar como no leído',
+              '未読にする',
+            )}</button
       >
     </ContextMenu>
   {/if}

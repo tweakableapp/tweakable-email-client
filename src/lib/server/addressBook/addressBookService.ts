@@ -20,7 +20,15 @@ const str = (v: unknown) => String(v ?? '').trim();
 function cleanContact(context: ContextServer, raw: any) {
   const c = { displayName: str(raw?.displayName), email: str(raw?.email), notes: str(raw?.notes) };
   if (!c.email)
-    throw new Error(context.t('The contact email is empty.', "L'adresse du contact est vide."));
+    throw new Error(
+      context.t(
+        'The contact email is empty.',
+        "L'adresse du contact est vide.",
+        'Die E-Mail-Adresse des Kontakts ist leer.',
+        'La dirección de correo del contacto está vacía.',
+        '連絡先のメールアドレスが入力されていません。',
+      ),
+    );
   return c;
 }
 
@@ -91,7 +99,16 @@ export function parseCsv(input: string): string[][] {
  */
 export function parseThunderbirdContactsCsv(context: ContextServer, text: string) {
   const [header, ...rows] = parseCsv(text);
-  if (!header) throw new Error(context.t('The CSV file is empty.', 'Le fichier CSV est vide.'));
+  if (!header)
+    throw new Error(
+      context.t(
+        'The CSV file is empty.',
+        'Le fichier CSV est vide.',
+        'Die CSV-Datei ist leer.',
+        'El archivo CSV está vacío.',
+        'CSVファイルが空です。',
+      ),
+    );
   const col = (name: string) =>
     header.findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
   const nameIdx = col('Display Name');
@@ -103,6 +120,9 @@ export function parseThunderbirdContactsCsv(context: ContextServer, text: string
       context.t(
         'There is no "Primary Email" column in the CSV.',
         "Le CSV n'a pas de colonne « Primary Email ».",
+        'Die CSV-Datei hat keine Spalte „Primary Email“.',
+        'El CSV no tiene ninguna columna “Primary Email”.',
+        'CSVに「Primary Email」列がありません。',
       ),
     );
   }
@@ -133,6 +153,9 @@ export async function contactsImportTbCsv(context: ContextServer, filePath: stri
       context.t(
         `Could not read the CSV file: ${e?.message}`,
         `Impossible de lire le fichier CSV : ${e?.message}`,
+        `Die CSV-Datei konnte nicht gelesen werden: ${e?.message}`,
+        `No se pudo leer el archivo CSV: ${e?.message}`,
+        `CSVファイルを読み取れませんでした：${e?.message}`,
       ),
       { cause: e },
     );
@@ -149,7 +172,16 @@ export async function contactsImportTbCsv(context: ContextServer, filePath: stri
 
 function cleanKey(context: ContextServer, raw: any): [string, string] {
   const email = normalizeSender(str(raw?.email));
-  if (!email) throw new Error(context.t('The address is empty.', "L'adresse est vide."));
+  if (!email)
+    throw new Error(
+      context.t(
+        'The address is empty.',
+        "L'adresse est vide.",
+        'Die Adresse ist leer.',
+        'La dirección está vacía.',
+        'アドレスが入力されていません。',
+      ),
+    );
   return [email, str(raw?.displayName)];
 }
 
@@ -158,7 +190,13 @@ function cleanKey(context: ContextServer, raw: any): [string, string] {
  * address).
  */
 function alreadyListed(context: ContextServer, email: string) {
-  return context.t(`${email} is already in the list.`, `${email} est déjà dans la liste.`);
+  return context.t(
+    `${email} is already in the list.`,
+    `${email} est déjà dans la liste.`,
+    `${email} ist bereits in der Liste.`,
+    `${email} ya está en la lista.`,
+    `${email}はすでにリストにあります。`,
+  );
 }
 
 export async function knownAddressCreate(context: ContextServer, raw: any) {
@@ -221,7 +259,13 @@ export async function senderSetRemoteImages(
   const key = normalizeSender(rawKey);
   if (!key)
     throw new Error(
-      context.t('The sender address is empty.', "L'adresse de l'expéditeur est vide."),
+      context.t(
+        'The sender address is empty.',
+        "L'adresse de l'expéditeur est vide.",
+        'Die Absenderadresse ist leer.',
+        'La dirección del remitente está vacía.',
+        '差出人のアドレスが入力されていません。',
+      ),
     );
   await repo.setSenderRemoteImages(context, key, allow);
   logInfo('messages', `remote content ${allow ? 'allowed' : 'blocked'} for sender ${key}`);

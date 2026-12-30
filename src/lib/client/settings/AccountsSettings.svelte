@@ -498,9 +498,23 @@ result / dialog (Settings calls it on Esc).
 </script>
 
 <div class="a-set-head">
-  <h2>{context.t('Mail accounts', 'Comptes de courriel')}</h2>
+  <h2>
+    {context.t(
+      'Mail accounts',
+      'Comptes de courriel',
+      'E-Mail-Konten',
+      'Cuentas de correo',
+      'メールアカウント',
+    )}
+  </h2>
   <button class="pane-add" type="button" onclick={openAccountModal}
-    >{context.t('+ Add account', '+ Ajouter un compte')}</button
+    >{context.t(
+      '+ Add account',
+      '+ Ajouter un compte',
+      '+ Konto hinzufügen',
+      '+ Añadir cuenta',
+      '+ アカウントを追加',
+    )}</button
   >
 </div>
 {#if vault.status === 'locked'}
@@ -509,17 +523,26 @@ result / dialog (Settings calls it on Esc).
       >{context.t(
         'Locked - unlock to manage accounts.',
         'Verrouillé - déverrouillez pour gérer les comptes.',
+        'Gesperrt - entsperre, um Konten zu verwalten.',
+        'Bloqueado - desbloquea para gestionar las cuentas.',
+        'ロック中：アカウントを管理するにはロックを解除してください。',
       )}</span
     >
     <button class="button" onclick={() => vault.openUnlock()}
-      >{context.t('Unlock', 'Déverrouiller')}</button
+      >{context.t('Unlock', 'Déverrouiller', 'Entsperren', 'Desbloquear', 'ロック解除')}</button
     >
   </div>
 {/if}
 <div class="a-field">
   {#if accounts.length === 0}
     <p class="a-empty">
-      {context.t('No accounts yet.', "Aucun compte pour l'instant.")}
+      {context.t(
+        'No accounts yet.',
+        "Aucun compte pour l'instant.",
+        'Noch keine Konten.',
+        'Aún no hay cuentas.',
+        'アカウントはまだありません。',
+      )}
     </p>
   {:else}
     <ul class="account-list">
@@ -541,17 +564,31 @@ result / dialog (Settings calls it on Esc).
   {context.t(
     'Double-click an account (or right-click it) to edit it.',
     'Double-cliquez sur un compte (ou faites un clic droit) pour le modifier.',
+    'Doppelklicke auf ein Konto (oder klicke mit der rechten Maustaste darauf), um es zu bearbeiten.',
+    'Haz doble clic en una cuenta (o clic derecho) para editarla.',
+    'アカウントをダブルクリック（または右クリック）すると編集できます。',
   )}
 </p>
 <!-- Main account: the send-from (an account OR one of its aliases) the compose
      window's "From" preselects - every account's identities, grouped by
      account. -->
 {#if accounts.length > 0}
-  <h2>{context.t('Main account', 'Compte principal')}</h2>
+  <h2>
+    {context.t(
+      'Main account',
+      'Compte principal',
+      'Hauptkonto',
+      'Cuenta principal',
+      'メインアカウント',
+    )}
+  </h2>
   <p class="a-help">
     {context.t(
       'The address (an account or one of its aliases) preselected as the sender when composing a new message.',
       "L'adresse (un compte ou l'un de ses alias) choisie d'avance comme expéditeur d'un nouveau message.",
+      'Die Adresse (ein Konto oder einer seiner Aliasse), die beim Verfassen einer neuen Nachricht als Absender vorausgewählt ist.',
+      'La dirección (una cuenta o uno de sus alias) preseleccionada como remitente al redactar un nuevo mensaje.',
+      '新規メッセージの作成時に差出人として最初に選ばれるアドレス（アカウントまたはそのエイリアスの1つ）です。',
     )}
   </p>
   <div class="a-field">
@@ -559,7 +596,13 @@ result / dialog (Settings calls it on Esc).
       class="a-input"
       bind:value={mainFrom}
       onchange={saveMainFrom}
-      aria-label={context.t('Main account', 'Compte principal')}
+      aria-label={context.t(
+        'Main account',
+        'Compte principal',
+        'Hauptkonto',
+        'Cuenta principal',
+        'メインアカウント',
+      )}
     >
       {#each accounts as account (account.id)}
         <optgroup label={account.name}>
@@ -580,31 +623,69 @@ result / dialog (Settings calls it on Esc).
   <SettingsDialog
     id="account-title"
     title={editingAccount
-      ? context.t('Edit account', 'Modifier le compte')
-      : context.t('New account', 'Nouveau compte')}
+      ? context.t(
+          'Edit account',
+          'Modifier le compte',
+          'Konto bearbeiten',
+          'Editar cuenta',
+          'アカウントを編集',
+        )
+      : context.t(
+          'New account',
+          'Nouveau compte',
+          'Neues Konto',
+          'Nueva cuenta',
+          '新しいアカウント',
+        )}
     onclose={() => (modalOpen = false)}
   >
     <div class="field">
-      <label for="account-name">{context.t('Account name', 'Nom du compte')}</label>
+      <label for="account-name"
+        >{context.t(
+          'Account name',
+          'Nom du compte',
+          'Kontoname',
+          'Nombre de la cuenta',
+          'アカウント名',
+        )}</label
+      >
       <input
         id="account-name"
         type="text"
         use:focusIfEmpty
-        placeholder={context.t('e.g. Work', 'p. ex. Travail')}
+        placeholder={context.t(
+          'e.g. Work',
+          'p. ex. Travail',
+          'z. B. Arbeit',
+          'p. ej. Trabajo',
+          '例：仕事',
+        )}
         bind:value={newAccountName}
         onkeydown={onEnterSave}
       />
     </div>
     <div class="field">
       <label for="account-auth"
-        >{context.t('Authentication method', "Méthode d'authentification")}</label
+        >{context.t(
+          'Authentication method',
+          "Méthode d'authentification",
+          'Authentifizierungsmethode',
+          'Método de autenticación',
+          '認証方式',
+        )}</label
       >
       <select id="account-auth" bind:value={newAccountAuth}>
         {#each AUTH_METHODS as method (method)}
           <option value={method}
             >{method === 'oauth2'
               ? 'OAuth2'
-              : context.t('Normal password', 'Mot de passe normal')}</option
+              : context.t(
+                  'Normal password',
+                  'Mot de passe normal',
+                  'Normales Passwort',
+                  'Contraseña normal',
+                  '通常のパスワード',
+                )}</option
           >
         {/each}
       </select>
@@ -612,7 +693,15 @@ result / dialog (Settings calls it on Esc).
     <!-- Server / port / username apply to both methods. -->
     <div class="field-row">
       <div class="field grow">
-        <label for="account-server">{context.t('IMAP server name', 'Nom du serveur IMAP')}</label>
+        <label for="account-server"
+          >{context.t(
+            'IMAP server name',
+            'Nom du serveur IMAP',
+            'IMAP-Servername',
+            'Nombre del servidor IMAP',
+            'IMAPサーバー名',
+          )}</label
+        >
         <input
           id="account-server"
           type="text"
@@ -621,7 +710,7 @@ result / dialog (Settings calls it on Esc).
         />
       </div>
       <div class="field port">
-        <label for="account-port">{context.t('Port', 'Port')}</label>
+        <label for="account-port">{context.t('Port', 'Port', 'Port', 'Puerto', 'ポート')}</label>
         <input
           id="account-port"
           type="number"
@@ -633,16 +722,34 @@ result / dialog (Settings calls it on Esc).
       </div>
     </div>
     <div class="field">
-      <label for="account-user">{context.t('User name', "Nom d'utilisateur")}</label>
+      <label for="account-user"
+        >{context.t(
+          'User name',
+          "Nom d'utilisateur",
+          'Benutzername',
+          'Nombre de usuario',
+          'ユーザー名',
+        )}</label
+      >
       <input id="account-user" type="text" bind:value={newAccountUser} onkeydown={onEnterSave} />
     </div>
     {#if newAccountAuth === 'password'}
       <div class="field">
-        <label for="account-password">{context.t('Password', 'Mot de passe')}</label>
+        <label for="account-password"
+          >{context.t('Password', 'Mot de passe', 'Passwort', 'Contraseña', 'パスワード')}</label
+        >
         <input
           id="account-password"
           type="password"
-          placeholder={editingAccount ? context.t('(unchanged)', '(inchangé)') : ''}
+          placeholder={editingAccount
+            ? context.t(
+                '(unchanged)',
+                '(inchangé)',
+                '(unverändert)',
+                '(sin cambios)',
+                '（変更なし）',
+              )
+            : ''}
           bind:value={newAccountPassword}
           onkeydown={onEnterSave}
         />
@@ -652,11 +759,20 @@ result / dialog (Settings calls it on Esc).
         {context.t(
           'From your Google Cloud OAuth 2.0 Client (Desktop app). Testing the connection opens your browser to authorize access.',
           "Depuis votre client OAuth 2.0 Google Cloud (application de bureau). Le test de connexion ouvre votre navigateur pour autoriser l'accès.",
+          'Aus deinem Google-Cloud-OAuth-2.0-Client (Desktop-App). Beim Testen der Verbindung öffnet sich dein Browser, um den Zugriff zu autorisieren.',
+          'De tu cliente OAuth 2.0 de Google Cloud (app de escritorio). Al probar la conexión se abre tu navegador para autorizar el acceso.',
+          'Google CloudのOAuth 2.0クライアント（デスクトップアプリ）の情報です。接続をテストするとブラウザーが開き、アクセスを承認できます。',
         )}
       </p>
       <div class="field">
         <label for="account-client-id"
-          >{context.t('OAuth client ID', 'Identifiant client OAuth')}</label
+          >{context.t(
+            'OAuth client ID',
+            'Identifiant client OAuth',
+            'OAuth-Client-ID',
+            'ID de cliente OAuth',
+            'OAuthクライアントID',
+          )}</label
         >
         <input
           id="account-client-id"
@@ -667,12 +783,26 @@ result / dialog (Settings calls it on Esc).
       </div>
       <div class="field">
         <label for="account-client-secret"
-          >{context.t('OAuth client secret', 'Secret client OAuth')}</label
+          >{context.t(
+            'OAuth client secret',
+            'Secret client OAuth',
+            'OAuth-Client-Geheimnis',
+            'Secreto de cliente OAuth',
+            'OAuthクライアントシークレット',
+          )}</label
         >
         <input
           id="account-client-secret"
           type="password"
-          placeholder={editingAccount ? context.t('(unchanged)', '(inchangé)') : ''}
+          placeholder={editingAccount
+            ? context.t(
+                '(unchanged)',
+                '(inchangé)',
+                '(unverändert)',
+                '(sin cambios)',
+                '（変更なし）',
+              )
+            : ''}
           bind:value={newAccountClientSecret}
           onkeydown={onEnterSave}
         />
@@ -683,23 +813,41 @@ result / dialog (Settings calls it on Esc).
     <button
       class="button btn-secondary inline-test"
       disabled={!canTest}
-      onclick={() => void runConnectionTest()}>{context.t('Test IMAP', 'Tester IMAP')}</button
+      onclick={() => void runConnectionTest()}
+      >{context.t('Test IMAP', 'Tester IMAP', 'IMAP testen', 'Probar IMAP', 'IMAPをテスト')}</button
     >
     <!-- SMTP (outgoing). Only the server + port are SMTP-specific; the auth
          method, user name and secret are shared with the IMAP fields above
          (one login for both is the usual setup). -->
     <div class="field smtp-block">
-      <span class="smtp-title">{context.t('SMTP (outgoing)', 'SMTP (envoi)')}</span>
+      <span class="smtp-title"
+        >{context.t(
+          'SMTP (outgoing)',
+          'SMTP (envoi)',
+          'SMTP (ausgehend)',
+          'SMTP (salida)',
+          'SMTP（送信）',
+        )}</span
+      >
       <p class="form-intro">
         {context.t(
           'Server for sending mail. The user name, authentication method and secret above are reused - only the server and port differ.',
           "Le serveur d'envoi du courrier. Le nom d'utilisateur, la méthode d'authentification et le secret ci-dessus sont réutilisés - seuls le serveur et le port diffèrent.",
+          'Server zum Senden von E-Mails. Benutzername, Authentifizierungsmethode und Passwort bzw. Geheimnis von oben werden wiederverwendet - nur Server und Port sind anders.',
+          'Servidor para enviar correo. Se reutilizan el nombre de usuario, el método de autenticación y el secreto de arriba - solo cambian el servidor y el puerto.',
+          'メール送信用のサーバーです。上のユーザー名、認証方式、シークレットがそのまま使われます：異なるのはサーバーとポートだけです。',
         )}
       </p>
       <div class="field-row">
         <div class="field grow">
           <label for="account-smtp-server"
-            >{context.t('SMTP server name', 'Nom du serveur SMTP')}</label
+            >{context.t(
+              'SMTP server name',
+              'Nom du serveur SMTP',
+              'SMTP-Servername',
+              'Nombre del servidor SMTP',
+              'SMTPサーバー名',
+            )}</label
           >
           <input
             id="account-smtp-server"
@@ -709,7 +857,9 @@ result / dialog (Settings calls it on Esc).
           />
         </div>
         <div class="field port">
-          <label for="account-smtp-port">{context.t('Port', 'Port')}</label>
+          <label for="account-smtp-port"
+            >{context.t('Port', 'Port', 'Port', 'Puerto', 'ポート')}</label
+          >
           <input
             id="account-smtp-port"
             type="number"
@@ -723,7 +873,14 @@ result / dialog (Settings calls it on Esc).
       <button
         class="button btn-secondary inline-test"
         disabled={!canTestSmtp}
-        onclick={() => void runSmtpTest()}>{context.t('Test SMTP', 'Tester SMTP')}</button
+        onclick={() => void runSmtpTest()}
+        >{context.t(
+          'Test SMTP',
+          'Tester SMTP',
+          'SMTP testen',
+          'Probar SMTP',
+          'SMTPをテスト',
+        )}</button
       >
     </div>
     <!-- Auto-sync: whether the periodic background poll includes this account.
@@ -734,12 +891,18 @@ result / dialog (Settings calls it on Esc).
           >{context.t(
             'Include in automatic sync',
             'Inclure dans la synchronisation automatique',
+            'In die automatische Synchronisierung einbeziehen',
+            'Incluir en la sincronización automática',
+            '自動同期に含める',
           )}</span
         >
         <p class="form-intro">
           {context.t(
             "When off, this account is refreshed only by an explicit Update (the folder menu's per-account option, or the Update button).",
             "Désactivé, ce compte n'est rafraîchi que par une mise à jour explicite (l'option par compte du menu des dossiers, ou le bouton Mettre à jour).",
+            'Wenn aus, wird dieses Konto nur auf ausdrücklichen Befehl aktualisiert (über die Option pro Konto im Ordnermenü oder die Schaltfläche „Aktualisieren“).',
+            'Si está desactivado, esta cuenta solo se actualiza cuando lo pides (con la opción de esta cuenta en el menú de carpetas o con el botón Actualizar).',
+            'オフにすると、このアカウントは明示的に更新したとき（フォルダーメニューのアカウントごとのオプション、または「更新」ボタン）だけ更新されます。',
           )}
         </p>
       </div>
@@ -752,11 +915,22 @@ result / dialog (Settings calls it on Esc).
          mailbox belong here, NOT as extra accounts - one account = one
          connection that syncs, so aliases can't duplicate messages. -->
     <div class="field ident-block">
-      <span class="ident-title">{context.t('Send-from addresses', "Adresses d'envoi")}</span>
+      <span class="ident-title"
+        >{context.t(
+          'Send-from addresses',
+          "Adresses d'envoi",
+          'Absenderadressen',
+          'Direcciones de envío',
+          '送信元アドレス',
+        )}</span
+      >
       <p class="form-intro">
         {context.t(
           'Aliases of this mailbox go here, not as separate accounts: only accounts fetch mail, so aliases never duplicate messages. The selected one is the default when composing.',
           "Les alias de cette boîte vont ici, pas comme comptes séparés : seuls les comptes relèvent le courrier, donc les alias ne dupliquent jamais de messages. Celle cochée est l'adresse par défaut à la rédaction.",
+          'Aliasse dieses Postfachs gehören hierher, nicht als eigene Konten: Nur Konten rufen E-Mails ab, daher verdoppeln Aliasse nie Nachrichten. Die ausgewählte Adresse ist beim Verfassen der Standard.',
+          'Los alias de este buzón van aquí, no como cuentas separadas: solo las cuentas descargan correo, así que los alias nunca duplican mensajes. El seleccionado es el predeterminado al redactar.',
+          'このメールボックスのエイリアスは、別のアカウントとしてではなくここに追加します：メールを取得するのはアカウントだけなので、エイリアスでメッセージが重複することはありません。選択したアドレスがメッセージ作成時の既定になります。',
         )}
       </p>
       {#if newIdentities.length === 0}
@@ -764,6 +938,9 @@ result / dialog (Settings calls it on Esc).
           {context.t(
             'None yet - the user name above will be used.',
             "Aucune pour l'instant - le nom d'utilisateur ci-dessus sera utilisé.",
+            'Noch keine - der Benutzername oben wird verwendet.',
+            'Ninguna todavía - se usará el nombre de usuario de arriba.',
+            'まだありません：上のユーザー名が使われます。',
           )}
         </p>
       {:else}
@@ -777,10 +954,16 @@ result / dialog (Settings calls it on Esc).
                 use:tip={context.t(
                   'Use as the default sending address',
                   "Utiliser comme adresse d'envoi par défaut",
+                  'Als Standard-Absenderadresse verwenden',
+                  'Usar como dirección de envío predeterminada',
+                  '既定の送信元アドレスにする',
                 )}
                 aria-label={context.t(
                   'Use as the default sending address',
                   "Utiliser comme adresse d'envoi par défaut",
+                  'Als Standard-Absenderadresse verwenden',
+                  'Usar como dirección de envío predeterminada',
+                  '既定の送信元アドレスにする',
                 )}
                 onchange={() => setDefaultIdentity(ident.key)}
               />
@@ -788,8 +971,20 @@ result / dialog (Settings calls it on Esc).
               <span class="ident-name">{ident.displayName}</span>
               <button
                 class="ident-remove"
-                use:tip={context.t('Remove this address', 'Retirer cette adresse')}
-                aria-label={context.t('Remove this address', 'Retirer cette adresse')}
+                use:tip={context.t(
+                  'Remove this address',
+                  'Retirer cette adresse',
+                  'Diese Adresse entfernen',
+                  'Quitar esta dirección',
+                  'このアドレスを削除',
+                )}
+                aria-label={context.t(
+                  'Remove this address',
+                  'Retirer cette adresse',
+                  'Diese Adresse entfernen',
+                  'Quitar esta dirección',
+                  'このアドレスを削除',
+                )}
                 onclick={() => removeIdentity(ident.key)}>✕</button
               >
             </li>
@@ -799,40 +994,59 @@ result / dialog (Settings calls it on Esc).
       <div class="ident-add">
         <input
           type="text"
-          placeholder={context.t('alias@example.com', 'alias@example.com')}
+          placeholder={context.t(
+            'alias@example.com',
+            'alias@example.com',
+            'alias@example.com',
+            'alias@example.com',
+            'alias@example.com',
+          )}
           bind:value={newIdentEmail}
           onkeydown={onEnterAddIdentity}
         />
         <input
           type="text"
-          placeholder={context.t('Display name (optional)', 'Nom affiché (facultatif)')}
+          placeholder={context.t(
+            'Display name (optional)',
+            'Nom affiché (facultatif)',
+            'Anzeigename (optional)',
+            'Nombre para mostrar (opcional)',
+            '表示名（任意）',
+          )}
           bind:value={newIdentName}
           onkeydown={onEnterAddIdentity}
         />
         <button class="button btn-secondary" disabled={!newIdentEmail.trim()} onclick={addIdentity}
-          >{context.t('Add', 'Ajouter')}</button
+          >{context.t('Add', 'Ajouter', 'Hinzufügen', 'Añadir', '追加')}</button
         >
       </div>
     </div>
     {#snippet footer()}
       {#if editingAccount && confirmingDelete}
         <!-- Confirm step: the footer swaps to the question + Delete/Cancel. -->
-        <span class="confirm-text">{context.t('Delete this account?', 'Supprimer ce compte?')}</span
+        <span class="confirm-text"
+          >{context.t(
+            'Delete this account?',
+            'Supprimer ce compte?',
+            'Dieses Konto löschen?',
+            '¿Eliminar esta cuenta?',
+            'このアカウントを削除しますか？',
+          )}</span
         >
         <button class="button btn-danger" onclick={() => void deleteAccount()}
-          >{context.t('Delete', 'Supprimer')}</button
+          >{context.t('Delete', 'Supprimer', 'Löschen', 'Eliminar', '削除')}</button
         >
         <button class="button btn-secondary" onclick={() => (confirmingDelete = false)}
-          >{context.t('Cancel', 'Annuler')}</button
+          >{context.t('Cancel', 'Annuler', 'Abbrechen', 'Cancelar', 'キャンセル')}</button
         >
       {:else}
         {#if editingAccount}
           <button class="button btn-danger delete" onclick={() => (confirmingDelete = true)}
-            >{context.t('Delete', 'Supprimer')}</button
+            >{context.t('Delete', 'Supprimer', 'Löschen', 'Eliminar', '削除')}</button
           >
         {/if}
         <button class="button" disabled={!canSave} onclick={() => void saveAccount()}
-          >{context.t('Save', 'Enregistrer')}</button
+          >{context.t('Save', 'Enregistrer', 'Speichern', 'Guardar', '保存')}</button
         >
       {/if}
     {/snippet}
@@ -849,7 +1063,7 @@ result / dialog (Settings calls it on Esc).
         const m = ctxMenu;
         ctxMenu = null;
         if (m) openEditModal(m.account);
-      }}>{context.t('Edit', 'Modifier')}</button
+      }}>{context.t('Edit', 'Modifier', 'Bearbeiten', 'Editar', '編集')}</button
     >
   </ContextMenu>
 {/if}
@@ -860,43 +1074,88 @@ result / dialog (Settings calls it on Esc).
        Close do). -->
   <SettingsDialog
     id="test-title"
-    title={context.t('Connection test', 'Test de connexion')}
+    title={context.t(
+      'Connection test',
+      'Test de connexion',
+      'Verbindungstest',
+      'Prueba de conexión',
+      '接続テスト',
+    )}
     layer="all"
     onclose={() => (testOpen = false)}
   >
     {#if testBusy}
       <div class="test-running">
         <span class="spinner" aria-hidden="true"></span>
-        <span>{context.t('Testing connection…', 'Test de la connexion…')}</span>
+        <span
+          >{context.t(
+            'Testing connection…',
+            'Test de la connexion…',
+            'Verbindung wird getestet…',
+            'Probando la conexión…',
+            '接続をテスト中…',
+          )}</span
+        >
       </div>
     {:else if testError}
-      <p class="test-summary fail">{context.t('Connection failed', 'Échec de la connexion')}</p>
+      <p class="test-summary fail">
+        {context.t(
+          'Connection failed',
+          'Échec de la connexion',
+          'Verbindung fehlgeschlagen',
+          'Error de conexión',
+          '接続に失敗しました',
+        )}
+      </p>
       <p class="form-error">{testError}</p>
     {:else if testReport}
       <p class="test-summary" class:ok={testReport.ok} class:fail={!testReport.ok}>
         {testReport.ok
-          ? context.t('Connection successful', 'Connexion réussie')
-          : context.t('Connection failed', 'Échec de la connexion')}
+          ? context.t(
+              'Connection successful',
+              'Connexion réussie',
+              'Verbindung erfolgreich',
+              'Conexión correcta',
+              '接続に成功しました',
+            )
+          : context.t(
+              'Connection failed',
+              'Échec de la connexion',
+              'Verbindung fehlgeschlagen',
+              'Error de conexión',
+              '接続に失敗しました',
+            )}
       </p>
       {#if testReport.tier}
         <div class="test-tier" data-tier={testReport.tier.tier}>
           <span class="test-tier-heading"
-            >{context.t('Detected sync tier', 'Niveau de synchronisation détecté')}</span
+            >{context.t(
+              'Detected sync tier',
+              'Niveau de synchronisation détecté',
+              'Erkannte Synchronisierungsstufe',
+              'Nivel de sincronización detectado',
+              '検出された同期レベル',
+            )}</span
           >
           <span class="test-tier-name">{testReport.tier.label}</span>
           <span class="test-tier-detail">{testReport.tier.detail}</span>
-          <span class="test-tier-detail">
-            LIST-STATUS: {testReport.tier.listStatus
-              ? context.t('yes', 'oui')
-              : context.t('no', 'non')}
-            &middot;
-            {testReport.tier.listStatus
+          <span class="test-tier-detail"
+            >{testReport.tier.listStatus
               ? context.t(
-                  'cheap per-folder poll available',
-                  'vérification économique par dossier disponible',
+                  'LIST-STATUS: yes · cheap per-folder poll available',
+                  'LIST-STATUS : oui · vérification économique par dossier disponible',
+                  'LIST-STATUS: ja · günstige Abfrage pro Ordner verfügbar',
+                  'LIST-STATUS: sí · consulta ligera por carpeta disponible',
+                  'LIST-STATUS：はい（フォルダーごとの軽量なポーリングが可能）',
                 )
-              : context.t('folders polled individually', 'dossiers vérifiés un à un')}
-          </span>
+              : context.t(
+                  'LIST-STATUS: no · folders polled individually',
+                  'LIST-STATUS : non · dossiers vérifiés un à un',
+                  'LIST-STATUS: nein · Ordner werden einzeln abgefragt',
+                  'LIST-STATUS: no · carpetas consultadas una a una',
+                  'LIST-STATUS：いいえ（フォルダーを個別にポーリング）',
+                )}</span
+          >
         </div>
       {/if}
       <ul class="test-steps">
@@ -915,7 +1174,7 @@ result / dialog (Settings calls it on Esc).
     {/if}
     {#snippet footer()}
       <button class="button" onclick={() => (testOpen = false)}
-        >{context.t('Close', 'Fermer')}</button
+        >{context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}</button
       >
     {/snippet}
   </SettingsDialog>

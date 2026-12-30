@@ -16,6 +16,8 @@
 //    MAIL_EVENTS in electron/preload.cjs.
 //==============================================================================
 
+import { normalizeLang, translate } from '../common/i18n';
+
 /**
  * A backend command's error. `String(e)` is the plain message (no "Error: "
  * prefix).
@@ -27,13 +29,13 @@ export class CmdError extends Error {
 }
 
 /**
- * The interface language sent along, so a backend message comes back in it. Set
- * by the layout.
+ * The interface language sent along, so a backend message comes back in it
+ * (and the errors worded here use it too). Set by the layout.
  */
 let lang = 'en';
 
 export function setBackendLang(next: string) {
-  lang = next === 'fr' ? 'fr' : 'en';
+  lang = normalizeLang(next);
 }
 
 async function call(name: string, args?: Record<string, unknown>): Promise<unknown> {
@@ -45,10 +47,35 @@ async function call(name: string, args?: Record<string, unknown>): Promise<unkno
       body: JSON.stringify(args ?? {}),
     });
   } catch (e) {
-    throw new CmdError(`the app's backend is unreachable (${String(e)})`);
+    const reason = String(e);
+    throw new CmdError(
+      translate(
+        lang,
+        `the app's backend is unreachable (${reason})`,
+        `le backend de l'application est injoignable (${reason})`,
+        `das Backend der App ist nicht erreichbar (${reason})`,
+        `no se puede conectar con el backend de la app (${reason})`,
+        `アプリのバックエンドに接続できません（${reason}）`,
+      ),
+    );
   }
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new CmdError(String(body?.error ?? `${name} failed (HTTP ${res.status})`));
+  if (!res.ok) {
+    const status = res.status;
+    throw new CmdError(
+      String(
+        body?.error ??
+          translate(
+            lang,
+            `${name} failed (HTTP ${status})`,
+            `échec de ${name} (HTTP ${status})`,
+            `${name} fehlgeschlagen (HTTP ${status})`,
+            `falló ${name} (HTTP ${status})`,
+            `${name}に失敗しました（HTTP ${status}）`,
+          ),
+      ),
+    );
+  }
   return body?.result ?? null;
 }
 

@@ -48,7 +48,7 @@ A full-stack SvelteKit app (adapter-node, SSR off - src/routes/+layout.ts) in Ty
 
 Prefer a real type, but any is allowed. Unhandled promises are an error (no-floating-promises)
 
-- await them, or prefix a deliberate fire-and-forget call with void. You do NOT run the type-check, lint or tests yourself (your run tool has no shell): the assistant's Clean up the code and Run tests do it for you and hand back what to fix. Files Node/Electron run directly stay JavaScript: electron/*.cjs, svelte.config.js, vite.config.js.
+- await them, or prefix a deliberate fire-and-forget call with void. You do NOT run the type-check, lint or tests yourself (in the chat your run tool has no shell; in a terminal they do not work inside the sandbox either): the assistant's Clean up the code and Run tests do it for you and hand back what to fix. Files Node/Electron run directly stay JavaScript: electron/*.cjs, svelte.config.js, vite.config.js.
 
 Comments follow the lint rules too (eslint.comment-rules.mjs): a comment on something a developer can hover - a top-level function / class / constant / type, a class or interface member, a property of a top-level object - is a JSDoc block on several lines (/**, * text, */; never /** text */ on one line), so the editor shows it wherever the name is used. Inside a function, and for a section comment, use //. Keep comment lines within 80 characters (code stays at Prettier's 100). Leave a blank line above each function (above its comment when it has one).
 
@@ -117,17 +117,17 @@ The vault
 A master password -> Argon2id -> a key that seals each account secret with XChaCha20-Poly1305 (src/lib/server/vault/vault.ts, pure-JS @noble/*, byte-compatible with libsodium). The key lives in the backend's memory; the main process caches it with Electron safeStorage (the OS keyring) so later launches unlock silently. When there is no real keyring (or the cache is missing) the app asks for the master password at launch. The master password cannot be recovered - forgetting it means re-entering every account password.
 
 
-INTERNATIONALIZATION (the context.t() pattern)
+INTERNATIONALIZATION
 
-Bilingual (English + French). Every user-facing label goes through context.t('English', 'Français') - English first, BOTH languages, never a bare string:
+English, French, German, Spanish and Japanese: every user-facing label is context.t('English', 'Français', 'Deutsch', 'Español', '日本語') - one real translation per language, always in that order, never a bare string (German "du", Spanish "tú" in one neutral Spanish, Japanese the polite です / ます form, a short form on a button):
 
     <script lang="ts">
       import { getAppContext } from '$lib/common/context.svelte';
       const context = getAppContext();
     </script>
-    <h2>{context.t('Folders', 'Dossiers')}</h2>
+    <h2>{context.t('Folders', 'Dossiers', 'Ordner', 'Carpetas', 'フォルダー')}</h2>
 
-src/lib/common/context.svelte.ts is the client Context; src/lib/server/context.ts the server ContextServer with the same t(en, fr). The language is stored in the app's database (/api/settings/lang), switched live in Settings > Language; until the user picks one, the app starts in the assistant's language (TWEAKABLE_DEFAULT_LANG, defaultLang() in src/lib/server/settings/settingsService.ts) - keep that fallback. In French, write "application", never "appli".
+A value is inline in each language's text (`${count}`), each language with its own logic (its own plural rule, never an English "s" for everyone); a value several texts would compute the same way (a list, a condition) is computed ONCE before the call as one variable all the texts use (`const names = joinedList(list)` - src/lib/common/format.ts, with formatSize() and listText() - then `${names.comma}` / `${names.ja}`); a list, separator or quote follows its language (Japanese 、 with no space, 「」, full-width ：（）, no space next to Japanese), and every separator goes INSIDE the label, never around it in the code; a link in the middle of a sentence = a {name} slot rendered with labelParts() (src/lib/common/i18n.ts). A list of labels = items with en / fr / de / es / ja, shown with context.t(item.en, item.fr, item.de, item.es, item.ja). Dates follow the app's language too (dateLocale() in src/lib/common/dateLocale.ts), not the computer's. `npm run lint` (eslint.i18n-rules.mjs) reports a label that lacks a language. Client context: src/lib/common/context.svelte.ts (getAppContext()); server: src/lib/server/context.ts, same t(); both translate through src/lib/common/i18n.ts (LANGS). The language is stored in the database (/api/settings/lang), switched live in Settings > Language; until the user picks one it follows the assistant's (TWEAKABLE_DEFAULT_LANG, defaultLang() in src/lib/server/settings/settingsService.ts) - keep that fallback. The page also reports it to the main process (window.tweakable.setLang, from +layout.svelte), which keeps it in app-prefs.json: the native strings electron/main.cjs and electron/email-client.cjs draw (tray menus, application menu, dialogs) go through main.cjs's own t(en, fr, de, es, ja) too. Mail itself is not translated: a reply keeps "Re: " and a forward "Fwd: " (French "Tr: ") in its subject. To add a language: its text in every label and label item, its code in LANGS, a field to the Label type and a parameter to translate() (i18n.ts), its default date locale in DEFAULT_LOCALES (src/lib/common/dateLocale.ts), t in both Contexts (src/lib/common/context.svelte.ts, src/lib/server/context.ts), isAppLang and t in electron/main.cjs, `langs` in eslint.config.mjs. In French, write "application", never "appli".
 
 
 DATABASE + THE TRANSACTIONAL CONTEXT PATTERN
@@ -189,7 +189,7 @@ GLOBAL SHORTCUTS (KEYS THAT WORK FROM ANYWHERE)
 
 A global shortcut works even while another app has the focus. NEVER call Electron's globalShortcut.register() yourself: on Linux under Wayland such a key also reaches the app in front, or does not come at all. Use electron/global-shortcuts.cjs, already wired in electron/main.cjs as globalShortcuts:
 
-- To add one, call globalShortcuts.define({ id, label, key, run }) in electron/main.cjs, next to where globalShortcuts is created. id: stable, never shown. label: a function returning t('English', 'Français'), shown in Settings. key: the default key, in Electron's accelerator syntax ('Control+Alt+N'). run: optional, what it does in the main process.
+- To add one, call globalShortcuts.define({ id, label, key, run }) in electron/main.cjs, next to where globalShortcuts is created. id: stable, never shown. label: a function returning t('English', 'Français', 'Deutsch', 'Español', '日本語'), shown in Settings. key: the default key, in Electron's accelerator syntax ('Control+Alt+N'). run: optional, what it does in the main process.
 - A press also reaches the page: window.tweakable.shortcuts.onPressed((id) => ...) (it returns an unsubscribe function). A shortcut whose effect is in the page needs no run.
 - Every defined shortcut shows by itself in Settings > Shortcuts (src/lib/client/ShortcutsSettings.svelte), where the user changes, removes or resets its key. The section appears as soon as the app has one shortcut. The user's keys are kept in the app's preferences (prefs.shortcuts), not in the database.
 - On Linux under Wayland the DESKTOP can hold the keys (electron/desktop-shortcuts.cjs, over electron/dbus.cjs), but it asks the user in a window of its own. That window must never come out of the blue: it is only asked from Settings > Shortcuts ("Confirm with the system", or a changed key once the system holds keys). Until then a key is the app's own grab (status 'shared'). Do not add code that asks the desktop at launch.

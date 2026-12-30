@@ -210,7 +210,13 @@ export async function syncRun(
       return [];
     }
     throw new Error(
-      context.t('There is no account to update.', "Il n'y a aucun compte à mettre à jour."),
+      context.t(
+        'There is no account to update.',
+        "Il n'y a aucun compte à mettre à jour.",
+        'Es gibt kein Konto zum Aktualisieren.',
+        'No hay ninguna cuenta que actualizar.',
+        '更新するアカウントがありません。',
+      ),
     );
   }
   const results: SyncResult[] = [];
@@ -336,7 +342,7 @@ async function syncAccount(context: ContextServer, account: Account, signal: Abo
       }
       let pass: FolderSync;
       try {
-        pass = await syncFolder(client, folder.name, k.uidValidity, k.uids, signal);
+        pass = await syncFolder(client, folder.name, k.uidValidity, k.uids, context, signal);
       } catch (e) {
         // Stopped: keep the folders already fetched, drop this one.
         if (signal.aborted) break;
@@ -407,7 +413,7 @@ async function syncAccount(context: ContextServer, account: Account, signal: Abo
         const moved = new Set<number>();
         for (const c of candidates) {
           try {
-            await moveMessage(client, spamName, c.uid, inboxName);
+            await moveMessage(client, spamName, c.uid, inboxName, context);
             moved.add(c.uid);
             logInfo('spam', `${name}: rescued from Spam (trusted sender): ${c.subject}`);
           } catch (e) {
@@ -422,7 +428,14 @@ async function syncAccount(context: ContextServer, account: Account, signal: Abo
           const inboxRow = folders.find((f) => f.name === inboxName)!;
           const k = knownOf(inboxRow);
           try {
-            const inboxPass = await syncFolder(client, inboxName, k.uidValidity, k.uids, signal);
+            const inboxPass = await syncFolder(
+              client,
+              inboxName,
+              k.uidValidity,
+              k.uids,
+              context,
+              signal,
+            );
             const i = passes.findIndex((p) => p.name === inboxName);
             if (i >= 0) passes[i].pass = inboxPass;
             else
@@ -452,12 +465,12 @@ async function syncAccount(context: ContextServer, account: Account, signal: Abo
         const moved = new Set<number>();
         for (const t of targets) {
           try {
-            await storeSeen(client, inboxName, t.uid, true);
+            await storeSeen(client, inboxName, t.uid, true, context);
           } catch (e) {
             logWarn('spam', `${name}: could not mark a blocked message read: ${errText(e)}`);
           }
           try {
-            await moveMessage(client, inboxName, t.uid, spamName);
+            await moveMessage(client, inboxName, t.uid, spamName, context);
             moved.add(t.uid);
             logInfo('spam', `${name}: blocked sender -> Spam: ${t.subject}`);
           } catch (e) {
@@ -477,7 +490,7 @@ async function syncAccount(context: ContextServer, account: Account, signal: Abo
           if (!row.unread || row.internalDate < cutoff || !matchesSenderSet(blocked, row.sender))
             continue;
           try {
-            await storeSeen(client, spamName, row.uid, true);
+            await storeSeen(client, spamName, row.uid, true, context);
             row.unread = false;
           } catch (e) {
             logWarn('spam', `${name}: could not mark a blocked Spam message read: ${errText(e)}`);

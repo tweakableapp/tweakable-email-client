@@ -131,7 +131,14 @@ describe('a folder cut part-way', () => {
 
     // 120 messages = chunks of 50, 50, 20: the stop lands on the second chunk.
     const stop = new AbortController();
-    const partial = await syncFolder(fakeClient(120, 2, stop), 'INBOX', 0, new Set(), stop.signal);
+    const partial = await syncFolder(
+      fakeClient(120, 2, stop),
+      'INBOX',
+      0,
+      new Set(),
+      context,
+      stop.signal,
+    );
     expect(partial.partial).toBe(true);
     expect(partial.window).toHaveLength(120);
     expect(partial.newMessages.map((m) => m.uid)).toEqual(
@@ -148,7 +155,13 @@ describe('a folder cut part-way', () => {
         ])
       ).map((r) => r.uid),
     );
-    const rest = await syncFolder(fakeClient(120, 0, new AbortController()), 'INBOX', 7, stored);
+    const rest = await syncFolder(
+      fakeClient(120, 0, new AbortController()),
+      'INBOX',
+      7,
+      stored,
+      context,
+    );
     expect(rest.partial).toBeUndefined();
     expect(rest.newMessages).toHaveLength(70);
     await storeFolderPass(context, accountId, folderId, rest, '5');
@@ -164,7 +177,7 @@ describe('a folder cut part-way', () => {
   it('rethrows a real error when no stop was asked', async () => {
     const stop = new AbortController();
     const client = fakeClient(120, 2, new AbortController());
-    await expect(syncFolder(client, 'INBOX', 0, new Set(), stop.signal)).rejects.toThrow(
+    await expect(syncFolder(client, 'INBOX', 0, new Set(), context, stop.signal)).rejects.toThrow(
       'Connection not available',
     );
   });

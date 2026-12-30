@@ -145,6 +145,27 @@
    */
   let bodyMatches = $state(0);
   /**
+   * The find bar's count of those hits.
+   */
+  const matchesText = $derived.by(() => {
+    const n = bodyMatches;
+    if (n === 0)
+      return context.t(
+        'Not found',
+        'Introuvable',
+        'Nicht gefunden',
+        'No encontrado',
+        '見つかりません',
+      );
+    return context.t(
+      `${n} found`,
+      `${n} ${n > 1 ? 'trouvés' : 'trouvé'}`,
+      `${n} gefunden`,
+      `${n} ${n === 1 ? 'encontrado' : 'encontrados'}`,
+      `${n}件見つかりました`,
+    );
+  });
+  /**
    * The inner scroll container (find scrolls its first hit into view), reported
    * out through onbodyel whenever it is (re)mounted.
    */
@@ -270,7 +291,13 @@
         <button
           class="icon-btn find-toggle"
           class:active={findOpen}
-          aria-label={context.t('Find in message (Ctrl+F)', 'Rechercher dans le message (Ctrl+F)')}
+          aria-label={context.t(
+            'Find in message (Ctrl+F)',
+            'Rechercher dans le message (Ctrl+F)',
+            'In Nachricht suchen (Ctrl+F)',
+            'Buscar en el mensaje (Ctrl+F)',
+            'メッセージ内を検索（Ctrl+F）',
+          )}
           aria-expanded={findOpen}
           onclick={toggleFind}
         >
@@ -333,22 +360,38 @@
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder={context.t('Find in message', 'Rechercher dans le message')}
+          placeholder={context.t(
+            'Find in message',
+            'Rechercher dans le message',
+            'In Nachricht suchen',
+            'Buscar en el mensaje',
+            'メッセージ内を検索',
+          )}
           bind:value={findQuery}
           oninput={onFindInput}
           onkeydown={onFindKeydown}
         />
         {#if findTerm !== ''}
           <span class="search-count" class:no-hit={bodyMatches === 0}>
-            {bodyMatches === 0
-              ? context.t('Not found', 'Introuvable')
-              : context.t(`${bodyMatches} found`, `${bodyMatches} trouvé(s)`)}
+            {matchesText}
           </span>
         {/if}
         <button
           class="icon-btn search-close"
-          use:tip={context.t('Close find', 'Fermer la recherche')}
-          aria-label={context.t('Close find', 'Fermer la recherche')}
+          use:tip={context.t(
+            'Close find',
+            'Fermer la recherche',
+            'Suchleiste schließen',
+            'Cerrar la búsqueda',
+            '検索を閉じる',
+          )}
+          aria-label={context.t(
+            'Close find',
+            'Fermer la recherche',
+            'Suchleiste schließen',
+            'Cerrar la búsqueda',
+            '検索を閉じる',
+          )}
           onclick={closeFind}
         >
           <svg

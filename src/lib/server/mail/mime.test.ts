@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { ContextServer } from '../context';
 import { buildMessage, extractInlineImages, guessContentType, htmlToText } from './mimeBuild';
 import {
   attachmentBytes,
@@ -68,7 +69,7 @@ describe('build -> parse round trip', () => {
     expect(wire).toContain('multipart/related');
     expect(wire).toContain('multipart/mixed');
 
-    const head = await parseHeaderBlock(raw);
+    const head = await parseHeaderBlock(raw, ContextServer.createBasic('en'));
     expect(head.subject).toBe('Bonjour - état du projet');
     expect(head.sender).toBe('Ann Example <ann@example.com>');
     expect(head.recipients).toEqual(['bob@example.org']);

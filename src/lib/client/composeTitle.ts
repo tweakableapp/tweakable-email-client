@@ -27,12 +27,24 @@ export function composeModeOf(mode: string | null | undefined): ComposeMode {
 export function composeTitle(context: Context, mode: ComposeMode): string {
   switch (mode) {
     case 'reply':
-      return context.t('Reply', 'Répondre');
+      return context.t('Reply', 'Répondre', 'Antworten', 'Responder', '返信');
     case 'replyAll':
-      return context.t('Reply to all', 'Répondre à tous');
+      return context.t(
+        'Reply to all',
+        'Répondre à tous',
+        'Allen antworten',
+        'Responder a todos',
+        '全員に返信',
+      );
     case 'forward':
-      return context.t('Forward', 'Transférer');
+      return context.t('Forward', 'Transférer', 'Weiterleiten', 'Reenviar', '転送');
     default:
-      return context.t('New message', 'Nouveau message');
+      return context.t(
+        'New message',
+        'Nouveau message',
+        'Neue Nachricht',
+        'Nuevo mensaje',
+        '新規メッセージ',
+      );
   }
 }

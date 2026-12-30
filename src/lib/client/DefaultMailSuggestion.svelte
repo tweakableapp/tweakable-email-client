@@ -63,32 +63,43 @@
     {context.t(
       'Open email links with this app?',
       'Ouvrir les liens de courriel avec cette application ?',
+      'E-Mail-Links mit dieser App öffnen?',
+      '¿Abrir los enlaces de correo con esta app?',
+      'メールリンクをこのアプリで開きますか？',
     )}
   </h2>
   {#if result}
     {@const text = defaultMailStatusText(result)}
     <p class:ok={result.state === 'default'}>
       {#if result.state === 'default'}<span aria-hidden="true">✓</span>{/if}
-      {context.t(text.en, text.fr)}
+      {context.t(text.en, text.fr, text.de, text.es, text.ja)}
     </p>
     <div class="actions">
-      <button class="ui-btn" type="button" onclick={onclose}>{context.t('Close', 'Fermer')}</button>
+      <button class="ui-btn" type="button" onclick={onclose}
+        >{context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}</button
+      >
     </div>
   {:else}
     <p>
       {context.t(
         'A click on an email address in your browser or another app would start a new message here. You can change it later in Settings > Open with.',
         'Un clic sur une adresse de courriel dans votre navigateur ou une autre application commencerait un nouveau message ici. Vous pourrez changer cela plus tard dans Paramètres > Ouvrir avec.',
+        'Ein Klick auf eine E-Mail-Adresse in deinem Browser oder einer anderen App würde hier eine neue Nachricht beginnen. Du kannst das später unter Einstellungen > Öffnen mit ändern.',
+        'Un clic en una dirección de correo en tu navegador o en otra app iniciaría aquí un nuevo mensaje. Puedes cambiarlo más tarde en Ajustes > Abrir con.',
+        'ブラウザーやほかのアプリでメールアドレスをクリックすると、ここで新規メッセージが作成されるようになります。あとで「設定 > プログラムから開く」で変更できます。',
       )}
     </p>
     <div class="actions">
       <button class="ui-btn" type="button" onclick={notNow}
-        >{context.t('Not now', 'Pas maintenant')}</button
+        >{context.t('Not now', 'Pas maintenant', 'Nicht jetzt', 'Ahora no', '今はしない')}</button
       >
       <button class="ui-btn act" type="button" disabled={busy} onclick={makeDefault}>
         {context.t(
           'Make it my default email app',
           'En faire mon application de courriel par défaut',
+          'Als Standard-E-Mail-App festlegen',
+          'Hacerla mi app de correo predeterminada',
+          '既定のメールアプリにする',
         )}
       </button>
     </div>

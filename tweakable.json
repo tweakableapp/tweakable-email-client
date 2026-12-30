@@ -3,12 +3,12 @@
   "targetKit": {
     "slug": "tweakable-desktop",
     "majorVersion": "1",
-    "minVersion": "1.7"
+    "minVersion": "1.9"
   },
   "name": "Tweakable Email Client",
   "shortName": "Email Client",
   "description": "Mail client",
-  "version": "1.2.5",
+  "version": "1.3.5",
   "icon": "assets/taskbar-icon.png",
   "fileExtensions": ["eml"],
   "urlSchemes": ["mailto"],

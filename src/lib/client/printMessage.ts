@@ -10,6 +10,9 @@
 // or reach a host than a displayed one.
 //==============================================================================
 
+import { formatDateIn } from '../common/dateLocale';
+import { listText } from '../common/format';
+import { translate } from '../common/i18n';
 import { fontStack } from './msgFont';
 import { emailBodyStyle, messageCsp, parseMessageBody } from './messageHtml';
 
@@ -41,7 +44,7 @@ export type PrintOptions = {
   fontName: string;
   forceFont: boolean;
   /**
-   * The interface language ('en' | 'fr'): the header labels and the date.
+   * The interface language (i18n.ts LANGS): the header labels and the date.
    */
   lang: string;
 };
@@ -161,23 +164,30 @@ ${body}
  * hardened).
  */
 export function buildPrintDocument(m: PrintableMessage, o: PrintOptions): string {
-  const fr = o.lang === 'fr';
-  const t = (en: string, frLabel: string) => (fr ? frLabel : en);
+  const t = (en: string, fr: string, de: string, es: string, ja: string) =>
+    translate(o.lang, en, fr, de, es, ja);
   const secs = m.sentDate || m.internalDate;
   const date = secs
-    ? new Intl.DateTimeFormat(fr ? 'fr' : 'en', {
+    ? formatDateIn(o.lang, secs, {
         dateStyle: 'full',
         timeStyle: 'short',
         hourCycle: 'h23', // 24h, like the rest of the app
-      }).format(new Date(secs * 1000))
+      })
     : '';
-  const header: PrintParts['header'] = [{ label: t('From', 'De'), value: m.sender }];
-  if (m.recipients.length) header.push({ label: t('To', 'À'), value: m.recipients.join(', ') });
-  if (m.cc.length) header.push({ label: 'Cc', value: m.cc.join(', ') });
-  if (date) header.push({ label: t('Date', 'Date'), value: date });
+  const header: PrintParts['header'] = [
+    { label: t('From', 'De', 'Von', 'De', '差出人'), value: m.sender },
+  ];
+  if (m.recipients.length)
+    header.push({
+      label: t('To', 'À', 'An', 'Para', '宛先'),
+      value: listText({ t }, m.recipients),
+    });
+  if (m.cc.length)
+    header.push({ label: t('Cc', 'Cc', 'Cc', 'CC', 'CC'), value: listText({ t }, m.cc) });
+  if (date) header.push({ label: t('Date', 'Date', 'Datum', 'Fecha', '日付'), value: date });
   if (m.attachments.length)
     header.push({
-      label: t('Attachments', 'Pièces jointes'),
+      label: t('Attachments', 'Pièces jointes', 'Anhänge', 'Archivos adjuntos', '添付ファイル'),
       value: m.attachments.map((a) => a.filename).join('\n'),
     });
   let bodyHtml = '';
@@ -188,7 +198,9 @@ export function buildPrintDocument(m: PrintableMessage, o: PrintOptions): string
     bodyStyle = emailBodyStyle(doc.body);
   }
   return printDocument({
-    title: m.subject.trim() || t('(no subject)', '(sans objet)'),
+    title:
+      m.subject.trim() ||
+      t('(no subject)', '(sans objet)', '(kein Betreff)', '(sin asunto)', '（件名なし）'),
     header,
     bodyHtml,
     bodyStyle,

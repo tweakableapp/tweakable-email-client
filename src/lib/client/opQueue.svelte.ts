@@ -210,6 +210,9 @@ export class OpQueue {
     this.error = this.#context.t(
       'An action could not be completed - the next update will put it right.',
       "Une action n'a pas pu être effectuée - la prochaine mise à jour corrigera l'affichage.",
+      'Eine Aktion konnte nicht abgeschlossen werden - die nächste Aktualisierung bringt das in Ordnung.',
+      'No se pudo completar una acción - la próxima actualización lo corregirá.',
+      '操作を完了できませんでした：次回の更新で修正されます。',
     );
     this.#errorTimer = setTimeout(() => (this.error = ''), 10000);
   }

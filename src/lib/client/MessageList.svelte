@@ -144,60 +144,122 @@
   <div class="msg-head">
     <button
       class="col-head col-attach"
-      use:tip={context.t('Attachments', 'Pièces jointes')}
-      aria-label={context.t('Attachments', 'Pièces jointes')}
+      use:tip={context.t(
+        'Attachments',
+        'Pièces jointes',
+        'Anhänge',
+        'Archivos adjuntos',
+        '添付ファイル',
+      )}
+      aria-label={context.t(
+        'Attachments',
+        'Pièces jointes',
+        'Anhänge',
+        'Archivos adjuntos',
+        '添付ファイル',
+      )}
       onclick={() => onsort('attachments')}
     ></button>
     <button class="col-head" onclick={(e) => sortFrom(e, 'subject')}>
-      <span class="col-label">{context.t('Subject', 'Objet')}</span>
+      <span class="col-label">{context.t('Subject', 'Objet', 'Betreff', 'Asunto', '件名')}</span>
       {#if sortKey === 'subject'}
         <span
           class="sort-ind"
           class:desc={!sortAsc}
           role="img"
           aria-label={sortAsc
-            ? context.t('sorted ascending', 'tri croissant')
-            : context.t('sorted descending', 'tri décroissant')}
+            ? context.t(
+                'sorted ascending',
+                'tri croissant',
+                'aufsteigend sortiert',
+                'orden ascendente',
+                '昇順で並べ替え済み',
+              )
+            : context.t(
+                'sorted descending',
+                'tri décroissant',
+                'absteigend sortiert',
+                'orden descendente',
+                '降順で並べ替え済み',
+              )}
         ></span>
       {/if}
       <span
         class="col-resize"
-        use:tip={context.t('Drag to resize column', 'Glisser pour redimensionner la colonne')}
+        use:tip={context.t(
+          'Drag to resize column',
+          'Glisser pour redimensionner la colonne',
+          'Ziehen, um die Spaltenbreite zu ändern',
+          'Arrastra para cambiar el tamaño de la columna',
+          'ドラッグして列のサイズを変更',
+        )}
         role="separator"
         aria-orientation="vertical"
         onpointerdown={(e) => resizeSubjectSender(e)}
       ></span>
     </button>
     <button class="col-head" onclick={(e) => sortFrom(e, 'sender')}>
-      <span class="col-label">{senderLabel || context.t('Sender', 'Expéditeur')}</span>
+      <span class="col-label"
+        >{senderLabel || context.t('Sender', 'Expéditeur', 'Absender', 'Remitente', '差出人')}</span
+      >
       {#if sortKey === 'sender'}
         <span
           class="sort-ind"
           class:desc={!sortAsc}
           role="img"
           aria-label={sortAsc
-            ? context.t('sorted ascending', 'tri croissant')
-            : context.t('sorted descending', 'tri décroissant')}
+            ? context.t(
+                'sorted ascending',
+                'tri croissant',
+                'aufsteigend sortiert',
+                'orden ascendente',
+                '昇順で並べ替え済み',
+              )
+            : context.t(
+                'sorted descending',
+                'tri décroissant',
+                'absteigend sortiert',
+                'orden descendente',
+                '降順で並べ替え済み',
+              )}
         ></span>
       {/if}
       <span
         class="col-resize"
-        use:tip={context.t('Drag to resize column', 'Glisser pour redimensionner la colonne')}
+        use:tip={context.t(
+          'Drag to resize column',
+          'Glisser pour redimensionner la colonne',
+          'Ziehen, um die Spaltenbreite zu ändern',
+          'Arrastra para cambiar el tamaño de la columna',
+          'ドラッグして列のサイズを変更',
+        )}
         role="separator"
         aria-orientation="vertical"
         onpointerdown={(e) => resizeSenderDate(e)}
       ></span>
     </button>
     <button class="col-head" onclick={() => onsort('date')}>
-      <span class="col-label">{context.t('Date', 'Date')}</span>
+      <span class="col-label">{context.t('Date', 'Date', 'Datum', 'Fecha', '日付')}</span>
       {#if sortKey === 'date'}
         <span
           class="sort-ind"
           class:desc={!sortAsc}
           role="img"
           aria-label={sortAsc
-            ? context.t('sorted ascending', 'tri croissant')
-            : context.t('sorted descending', 'tri décroissant')}
+            ? context.t(
+                'sorted ascending',
+                'tri croissant',
+                'aufsteigend sortiert',
+                'orden ascendente',
+                '昇順で並べ替え済み',
+              )
+            : context.t(
+                'sorted descending',
+                'tri décroissant',
+                'absteigend sortiert',
+                'orden descendente',
+                '降順で並べ替え済み',
+              )}
         ></span>
       {/if}
     </button>
@@ -228,7 +290,13 @@
                   stroke-linecap="round"
                   stroke-linejoin="round"
                   role="img"
-                  aria-label={context.t('Attachments', 'Pièces jointes')}
+                  aria-label={context.t(
+                    'Attachments',
+                    'Pièces jointes',
+                    'Anhänge',
+                    'Archivos adjuntos',
+                    '添付ファイル',
+                  )}
                 >
                   <path
                     d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"

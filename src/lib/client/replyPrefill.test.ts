@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Context } from '$lib/common/context.svelte';
+import { translate, type Lang } from '../common/i18n';
 import type { Message, TreeAccount } from './mailTypes';
 import {
   accountRecipient,
@@ -18,8 +19,17 @@ import {
   textToHtml,
 } from './replyPrefill';
 
-const en = { t: (enText: string) => enText } as unknown as Context;
-const fr = { t: (_en: string, frText: string) => frText } as unknown as Context;
+/**
+ * A Context in `lang`: the app's own translate().
+ */
+const contextIn = (lang: Lang) =>
+  ({
+    t: (...texts: [string, string, string, string, string]) => translate(lang, ...texts),
+    getCurrentLang: () => lang,
+  }) as unknown as Context;
+const en = contextIn('en');
+const fr = contextIn('fr');
+const ja = contextIn('ja');
 
 const account: TreeAccount = {
   id: 1,
@@ -100,6 +110,16 @@ describe('replyPrefill', () => {
   it('writes the attribution in French', () => {
     expect(replyPrefill(fr, msg(), account, false).bodyHtml).toContain('a écrit :');
   });
+
+  it('writes the attribution in Japanese, keeping "Re: "', () => {
+    const p = replyPrefill(ja, msg(), account, false);
+    expect(p.bodyHtml).toContain('さんが書きました：');
+    expect(p.subject).toBe('Re: Lunch');
+  });
+
+  it('does not add "Re: " before a German "AW: "', () => {
+    expect(replyPrefill(en, msg({ subject: 'AW: x' }), account, false).subject).toBe('AW: x');
+  });
 });
 
 describe('forwardPrefill', () => {
@@ -117,6 +137,17 @@ describe('forwardPrefill', () => {
     expect(forwardPrefill(en, msg({ subject: 'Fw: x' }), account, []).subject).toBe('Fw: x');
     expect(forwardPrefill(fr, msg(), account, []).subject).toBe('Tr: Lunch');
     expect(forwardPrefill(fr, msg({ subject: 'TR : x' }), account, []).subject).toBe('TR : x');
+  });
+
+  it('keeps "Fwd: " in Japanese and writes its header the Japanese way', () => {
+    const p = forwardPrefill(
+      ja,
+      msg({ recipients: ['a@example.com', 'b@example.com'] }),
+      account,
+      [],
+    );
+    expect(p.subject).toBe('Fwd: Lunch');
+    expect(p.bodyHtml).toContain('<div>宛先：a@example.com、b@example.com</div>');
   });
 });
 

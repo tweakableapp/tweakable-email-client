@@ -21,6 +21,8 @@ separately).
 =============================================================================-->
 <script lang="ts">
   import { getAppContext } from '$lib/common/context.svelte';
+  import { formatSize } from '$lib/common/format';
+  import { labelParts } from '$lib/common/i18n';
   import { invoke, mailBridge } from '$lib/client/backend';
   import { tip } from '$lib/client/tooltip';
 
@@ -46,6 +48,43 @@ separately).
     inSpam?: boolean;
     emlToken?: string;
   } = $props();
+
+  /**
+   * "Attachments (3)": the count inside the label, in the language's own
+   * brackets.
+   */
+  const attachmentsTitle = $derived(
+    context.t(
+      `Attachments (${attachments.length})`,
+      `Pièces jointes (${attachments.length})`,
+      `Anhänge (${attachments.length})`,
+      `Archivos adjuntos (${attachments.length})`,
+      `添付ファイル（${attachments.length}）`,
+    ),
+  );
+
+  /**
+   * The badge's "3 attachments", cut where the count goes (styled on its own).
+   */
+  const countParts = $derived(
+    labelParts(
+      attachments.length === 1
+        ? context.t(
+            '{count} attachment',
+            '{count} pièce jointe',
+            '{count} Anhang',
+            '{count} archivo adjunto',
+            '添付ファイル{count}件',
+          )
+        : context.t(
+            '{count} attachments',
+            '{count} pièces jointes',
+            '{count} Anhänge',
+            '{count} archivos adjuntos',
+            '添付ファイル{count}件',
+          ),
+    ),
+  );
 
   /**
    * The command for an attachment action: `attachment_<x>` on a stored message,
@@ -166,12 +205,6 @@ separately).
     return OPEN_EXTS.has(extOf(a.filename));
   };
 
-  function formatSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  }
-
   /**
    * Open toggles an inline preview; opening one closes any other (only one at a
    * time). The bytes come back base64 from the backend.
@@ -204,7 +237,16 @@ separately).
     const path = await invoke<string | null>(
       ...cmd('attachment_download', { id: a.id, path: target }),
     );
-    if (path) flash(context.t(`Saved "${a.filename}"`, `« ${a.filename} » enregistré`));
+    if (path)
+      flash(
+        context.t(
+          `Saved "${a.filename}"`,
+          `« ${a.filename} » enregistré`,
+          `„${a.filename}“ gespeichert`,
+          `“${a.filename}” guardado`,
+          `「${a.filename}」を保存しました`,
+        ),
+      );
   }
 
   /**
@@ -222,6 +264,9 @@ separately).
         context.t(
           `Saved ${attachments.length} files`,
           `${attachments.length} fichiers enregistrés`,
+          `${attachments.length} Dateien gespeichert`,
+          `${attachments.length} archivos guardados`,
+          `${attachments.length}個のファイルを保存しました`,
         ),
       );
     }
@@ -249,7 +294,7 @@ separately).
     class="att-trigger"
     type="button"
     onclick={() => (open = true)}
-    aria-label={`${context.t('Attachments', 'Pièces jointes')} (${attachments.length})`}
+    aria-label={attachmentsTitle}
   >
     <!-- Paperclip: inline SVG (no external assets). -->
     <svg
@@ -267,11 +312,10 @@ separately).
         d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"
       />
     </svg>
-    <span class="att-count">{attachments.length}</span>
     <span class="att-label"
-      >{attachments.length === 1
-        ? context.t('attachment', 'pièce jointe')
-        : context.t('attachments', 'pièces jointes')}</span
+      >{#each countParts as part, i (i)}{#if part.slot}<span class="att-count"
+            >{attachments.length}</span
+          >{:else}{part.text}{/if}{/each}</span
     >
   </button>
 </span>
@@ -283,17 +327,23 @@ separately).
       class="modal"
       role="dialog"
       aria-modal="true"
-      aria-label={context.t('Attachments', 'Pièces jointes')}
+      aria-label={context.t(
+        'Attachments',
+        'Pièces jointes',
+        'Anhänge',
+        'Archivos adjuntos',
+        '添付ファイル',
+      )}
     >
       <header class="modal-head">
         <h3 class="modal-title">
-          {context.t('Attachments', 'Pièces jointes')} ({attachments.length})
+          {attachmentsTitle}
         </h3>
         <button
           class="modal-close"
           type="button"
           onclick={close}
-          aria-label={context.t('Close', 'Fermer')}>✕</button
+          aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
         >
       </header>
 
@@ -339,21 +389,27 @@ separately).
                 </svg>
               {/if}
               <span class="file-name" use:tip={a.filename}>{a.filename}</span>
-              <span class="file-size">{formatSize(a.sizeBytes)}</span>
+              <span class="file-size">{formatSize(context, a.sizeBytes)}</span>
               <span class="file-actions">
                 {#if isImage(a)}
                   <button class="file-btn" type="button" onclick={() => togglePreview(a)}>
                     {previewId === a.id
-                      ? context.t('Hide', 'Masquer')
-                      : context.t('Preview', 'Aperçu')}
+                      ? context.t('Hide', 'Masquer', 'Ausblenden', 'Ocultar', '非表示')
+                      : context.t('Preview', 'Aperçu', 'Vorschau', 'Vista previa', 'プレビュー')}
                   </button>
                 {:else if canOpen(a)}
                   <button class="file-btn" type="button" onclick={() => openFull(a)}>
-                    {context.t('Open', 'Ouvrir')}
+                    {context.t('Open', 'Ouvrir', 'Öffnen', 'Abrir', '開く')}
                   </button>
                 {/if}
                 <button class="file-btn" type="button" onclick={() => download(a)}>
-                  {context.t('Download', 'Télécharger')}
+                  {context.t(
+                    'Download',
+                    'Télécharger',
+                    'Herunterladen',
+                    'Descargar',
+                    'ダウンロード',
+                  )}
                 </button>
               </span>
             </div>
@@ -363,7 +419,13 @@ separately).
                   class="preview-btn"
                   type="button"
                   onclick={() => openFull(a)}
-                  use:tip={context.t('Open full size', 'Ouvrir en taille réelle')}
+                  use:tip={context.t(
+                    'Open full size',
+                    'Ouvrir en taille réelle',
+                    'In voller Größe öffnen',
+                    'Abrir a tamaño real',
+                    '実際のサイズで開く',
+                  )}
                 >
                   <img class="file-preview" src={previewUrl} alt={a.filename} />
                 </button>
@@ -382,7 +444,13 @@ separately).
       <footer class="modal-foot">
         <span class="status" aria-live="polite">{status}</span>
         <button class="save-all" type="button" onclick={saveAll}>
-          {context.t('Download all', 'Tout télécharger')}
+          {context.t(
+            'Download all',
+            'Tout télécharger',
+            'Alle herunterladen',
+            'Descargar todo',
+            'すべてダウンロード',
+          )}
         </button>
       </footer>
     </div>

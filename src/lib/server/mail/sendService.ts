@@ -25,6 +25,7 @@ import { errText, logInfo, logWarn } from '../log';
 import { listAccounts, setServerSavesSent, type Account } from '../accounts/accountsRepository';
 import { serverOf } from '../accounts/accountsService';
 import { touchKnownAddress } from '../addressBook/addressBookRepository';
+import type { Translator } from '../../common/translator';
 import { closeSession, connectWithRetry, type Auth } from './imapClient';
 import {
   appendDraft,
@@ -68,16 +69,36 @@ async function resolveSender(context: ContextServer, from: string) {
   const [a, i] = String(from ?? '')
     .split(':')
     .map((n) => Number(n));
-  if (!Number.isInteger(a) || !Number.isInteger(i)) throw new Error(`invalid sender: ${from}`);
+  if (!Number.isInteger(a) || !Number.isInteger(i))
+    throw new Error(
+      context.t(
+        `invalid sender: ${from}`,
+        `expéditeur non valide : ${from}`,
+        `ungültiger Absender: ${from}`,
+        `remitente no válido: ${from}`,
+        `無効な差出人：${from}`,
+      ),
+    );
   const account = (await listAccounts(context)).find((x) => x.id === a);
   if (!account)
-    throw new Error(context.t('That account no longer exists.', "Ce compte n'existe plus."));
+    throw new Error(
+      context.t(
+        'That account no longer exists.',
+        "Ce compte n'existe plus.",
+        'Dieses Konto existiert nicht mehr.',
+        'Esa cuenta ya no existe.',
+        'そのアカウントはもう存在しません。',
+      ),
+    );
   const ident = account.identities.find((x) => x.id === i);
   if (!ident) {
     throw new Error(
       context.t(
         'That sender identity no longer exists.',
         "Cette identité d'expéditeur n'existe plus.",
+        'Diese Absenderidentität existiert nicht mehr.',
+        'Esa identidad de remitente ya no existe.',
+        'その差出人情報はもう存在しません。',
       ),
     );
   }
@@ -87,6 +108,9 @@ async function resolveSender(context: ContextServer, from: string) {
       context.t(
         'The sender identity has no address.',
         "L'identité d'expéditeur n'a pas d'adresse.",
+        'Die Absenderidentität hat keine Adresse.',
+        'La identidad de remitente no tiene dirección.',
+        '差出人情報にアドレスがありません。',
       ),
     );
   }
@@ -102,10 +126,14 @@ function readAttachments(context: ContextServer, paths: string[]): OutgoingAttac
     try {
       content = fs.readFileSync(p);
     } catch (e) {
+      const reason = errText(e);
       throw new Error(
         context.t(
-          `Cannot read the attachment ${p}: ${errText(e)}`,
-          `Impossible de lire la pièce jointe ${p} : ${errText(e)}`,
+          `Cannot read the attachment ${p}: ${reason}`,
+          `Impossible de lire la pièce jointe ${p} : ${reason}`,
+          `Der Anhang ${p} kann nicht gelesen werden: ${reason}`,
+          `No se puede leer el archivo adjunto ${p}: ${reason}`,
+          `添付ファイル${p}を読み取れません：${reason}`,
         ),
         { cause: e },
       );
@@ -140,6 +168,7 @@ async function followupSent(
   serverSavesSent: boolean,
   message: Buffer,
   out: Followup,
+  tr: Translator,
 ): Promise<boolean> {
   if (serverSavesSent) {
     // This server files its own copy of every send (learned earlier): upload
@@ -166,7 +195,7 @@ async function followupSent(
       return false;
     }
     try {
-      out.sentPass = await syncFolder(client, sent.name, sent.uidValidity, sent.known);
+      out.sentPass = await syncFolder(client, sent.name, sent.uidValidity, sent.known, tr);
       return true;
     } catch (e) {
       logWarn('send', `message sent, but re-syncing Sent failed: ${errText(e)}`);
@@ -182,7 +211,7 @@ async function followupSent(
   logInfo('send', `saved a copy to ${sent.name}`);
   let pass: FolderSync;
   try {
-    pass = await syncFolder(client, sent.name, sent.uidValidity, sent.known);
+    pass = await syncFolder(client, sent.name, sent.uidValidity, sent.known, tr);
   } catch (e) {
     logWarn('send', `message sent + copied, but re-syncing Sent failed: ${errText(e)}`);
     return false;
@@ -209,7 +238,7 @@ async function followupSent(
     return false;
   }
   try {
-    out.sentPass = await syncFolder(client, sent.name, sent.uidValidity, sent.known);
+    out.sentPass = await syncFolder(client, sent.name, sent.uidValidity, sent.known, tr);
     return true;
   } catch (e) {
     logWarn('send', `de-duplicated Sent, but re-syncing it failed: ${errText(e)}`);
@@ -242,7 +271,14 @@ async function sendFollowup(
   }
   try {
     if (sent) {
-      const healthy = await followupSent(client, sent, account.serverSavesSent, message, out);
+      const healthy = await followupSent(
+        client,
+        sent,
+        account.serverSavesSent,
+        message,
+        out,
+        context,
+      );
       if (!healthy) {
         await closeSession(client);
         client = null;
@@ -266,7 +302,7 @@ async function sendFollowup(
       }
       if (client) {
         try {
-          await deleteMessage(client, source.mailbox, source.uid);
+          await deleteMessage(client, source.mailbox, source.uid, context);
           out.draftRemoved = true;
           logInfo('send', "removed the message's draft from Drafts");
         } catch (e) {
@@ -294,7 +330,13 @@ export async function sendMessage(context: ContextServer, request: ComposeReques
   const cc = cleanList(request.cc);
   if (!to.length && !cc.length) {
     throw new Error(
-      context.t('The message has no recipients.', "Le message n'a aucun destinataire."),
+      context.t(
+        'The message has no recipients.',
+        "Le message n'a aucun destinataire.",
+        'Die Nachricht hat keine Empfänger.',
+        'El mensaje no tiene destinatarios.',
+        'メッセージに宛先が指定されていません。',
+      ),
     );
   }
   const smtpHost = account.smtpServer.trim();
@@ -303,6 +345,9 @@ export async function sendMessage(context: ContextServer, request: ComposeReques
       context.t(
         'This account has no SMTP server configured - set it in the account settings.',
         "Ce compte n'a pas de serveur SMTP configuré - réglez-le dans les paramètres du compte.",
+        'Für dieses Konto ist kein SMTP-Server eingerichtet - lege ihn in den Kontoeinstellungen fest.',
+        'Esta cuenta no tiene ningún servidor SMTP configurado - configúralo en los ajustes de la cuenta.',
+        'このアカウントにはSMTPサーバーが設定されていません：アカウント設定で指定してください。',
       ),
     );
   }
@@ -329,7 +374,16 @@ export async function sendMessage(context: ContextServer, request: ComposeReques
     attachments,
   });
   const auth = await accountAuth(context, account);
-  await smtpSend(smtpHost, account.smtpPort, user, auth, fromEmail, [...to, ...cc], message);
+  await smtpSend(
+    smtpHost,
+    account.smtpPort,
+    user,
+    auth,
+    fromEmail,
+    [...to, ...cc],
+    message,
+    context,
+  );
   logInfo('send', `sent "${request.subject}" to ${to.length + cc.length} recipient(s)`);
 
   // From here on nothing may fail the command: the message is out.
@@ -388,6 +442,9 @@ export function saveDraft(context: ContextServer, request: ComposeRequest): Prom
         context.t(
           'This account has no Drafts folder yet - press Update to detect it first.',
           "Ce compte n'a pas encore de dossier Brouillons - appuyez sur Mettre à jour pour le détecter.",
+          'Dieses Konto hat noch keinen Ordner „Entwürfe“ - klicke zuerst auf „Aktualisieren“, um ihn zu erkennen.',
+          'Esta cuenta aún no tiene carpeta Borradores - pulsa Actualizar para detectarla primero.',
+          'このアカウントにはまだ下書きフォルダーがありません：先に「更新」を押して検出してください。',
         ),
       );
     }
@@ -405,9 +462,9 @@ export function saveDraft(context: ContextServer, request: ComposeRequest): Prom
       attachments: readAttachments(context, cleanList(request.attachments)),
     });
     const pass = await withSession(context, account, async (client) => {
-      await appendDraft(client, drafts.name, message);
-      if (sourceLoc) await deleteMessage(client, sourceLoc.mailbox, sourceLoc.uid);
-      return syncFolder(client, drafts.name, uidValidity, known);
+      await appendDraft(client, drafts.name, message, context);
+      if (sourceLoc) await deleteMessage(client, sourceLoc.mailbox, sourceLoc.uid, context);
+      return syncFolder(client, drafts.name, uidValidity, known, context);
     });
     const parsed = await parseBody(message);
     const newId = await runInTransaction(context, async (ctx) => {

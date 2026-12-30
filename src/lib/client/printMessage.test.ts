@@ -2,7 +2,7 @@
 // Copyright (c) Tweakable - https://tweakable.app/license
 
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, printDocument, type PrintParts } from './printMessage';
+import { buildPrintDocument, escapeHtml, printDocument, type PrintParts } from './printMessage';
 
 const parts = (over: Partial<PrintParts> = {}): PrintParts => ({
   title: 'Lunch on Friday',
@@ -74,5 +74,26 @@ describe('escapeHtml', () => {
     expect(escapeHtml(`<a href="x" title='y'>&</a>`)).toBe(
       '&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;',
     );
+  });
+});
+
+describe('buildPrintDocument', () => {
+  it("labels the header in the user's language, Cc included", () => {
+    const html = buildPrintDocument(
+      {
+        subject: 'Lunch',
+        sender: 'ann@example.com',
+        recipients: ['bob@example.com'],
+        cc: ['carl@example.com', 'dan@example.com'],
+        sentDate: 0,
+        internalDate: 0,
+        body: 'Hello',
+        bodyHtml: '',
+        attachments: [],
+      },
+      { allowRemote: false, fontName: '', forceFont: false, lang: 'ja' },
+    );
+    expect(html).toContain('<tr><th>宛先</th><td>bob@example.com</td></tr>');
+    expect(html).toContain('<tr><th>CC</th><td>carl@example.com、dan@example.com</td></tr>');
   });
 });

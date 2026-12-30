@@ -13,6 +13,7 @@
 
   import { onMount, onDestroy, tick } from 'svelte';
   import { getAppContext } from '$lib/common/context.svelte';
+  import { formatSize } from '$lib/common/format';
   import { tip } from '$lib/client/tooltip';
   import { composeMode, composeModeOf } from '$lib/client/composeTitle';
   import { invoke, invokeStrict, listen, mailBridge } from '$lib/client/backend';
@@ -111,6 +112,9 @@
       attachError = context.t(
         'Could not attach the selected file(s).',
         'Impossible de joindre le ou les fichiers choisis.',
+        'Die ausgewählten Dateien konnten nicht angehängt werden.',
+        'No se pudieron adjuntar los archivos seleccionados.',
+        '選択したファイルを添付できませんでした。',
       );
       return;
     }
@@ -121,17 +125,6 @@
 
   function removeAttachment(path: string) {
     attachments = attachments.filter((a) => a.path !== path);
-  }
-
-  /**
-   * Human-readable size for a chip (B / KB / MB, one decimal below 10).
-   */
-  function formatSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    const kb = bytes / 1024;
-    if (kb < 1024) return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
-    const mb = kb / 1024;
-    return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
   }
 
   /**
@@ -601,11 +594,17 @@
 <div class="compose" class:busy>
   {#if accounts.length === 0}
     <p class="compose-empty">
-      {context.t('No accounts configured yet.', "Aucun compte configuré pour l'instant.")}
+      {context.t(
+        'No accounts configured yet.',
+        "Aucun compte configuré pour l'instant.",
+        'Noch keine Konten eingerichtet.',
+        'Aún no hay cuentas configuradas.',
+        'アカウントはまだ設定されていません。',
+      )}
     </p>
   {:else}
     <div class="compose-field from-row">
-      <label for="compose-from">{context.t('From:', 'De :')}</label>
+      <label for="compose-from">{context.t('From:', 'De :', 'Von:', 'De:', '差出人：')}</label>
       <select id="compose-from" bind:value={fromValue}>
         {#each accounts as account (account.id)}
           <optgroup label={account.name}>
@@ -617,11 +616,19 @@
       </select>
       <button class="compose-btn save-draft" disabled={!canSaveDraft} onclick={saveDraft}
         >{savingDraft
-          ? context.t('Saving…', 'Enregistrement…')
-          : context.t('Save draft', 'Enregistrer le brouillon')}</button
+          ? context.t('Saving…', 'Enregistrement…', 'Wird gespeichert…', 'Guardando…', '保存中…')
+          : context.t(
+              'Save draft',
+              'Enregistrer le brouillon',
+              'Entwurf speichern',
+              'Guardar borrador',
+              '下書きを保存',
+            )}</button
       >
       <button class="compose-btn send" disabled={!canSend} onclick={sendMessage}
-        >{sending ? context.t('Sending…', 'Envoi…') : context.t('Send', 'Envoyer')}</button
+        >{sending
+          ? context.t('Sending…', 'Envoi…', 'Wird gesendet…', 'Enviando…', '送信中…')
+          : context.t('Send', 'Envoyer', 'Senden', 'Enviar', '送信')}</button
       >
     </div>
 
@@ -632,16 +639,22 @@
             ? context.t(
                 `Could not save the draft: ${sendError}`,
                 `Impossible d'enregistrer le brouillon : ${sendError}`,
+                `Der Entwurf konnte nicht gespeichert werden: ${sendError}`,
+                `No se pudo guardar el borrador: ${sendError}`,
+                `下書きを保存できませんでした：${sendError}`,
               )
             : context.t(
                 `Could not send the message: ${sendError}`,
                 `Impossible d'envoyer le message : ${sendError}`,
+                `Die Nachricht konnte nicht gesendet werden: ${sendError}`,
+                `No se pudo enviar el mensaje: ${sendError}`,
+                `メッセージを送信できませんでした：${sendError}`,
               )}</span
         >
         <button
           type="button"
           onclick={() => (sendError = '')}
-          aria-label={context.t('Close', 'Fermer')}>✕</button
+          aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
         >
       </div>
     {/if}
@@ -649,7 +662,9 @@
     <RecipientRows bind:this={rowsRef} bind:recipients autofocusFirst={!focusEditor} />
 
     <div class="compose-field">
-      <label for="compose-subject">{context.t('Subject:', 'Objet :')}</label>
+      <label for="compose-subject"
+        >{context.t('Subject:', 'Objet :', 'Betreff:', 'Asunto:', '件名：')}</label
+      >
       <input id="compose-subject" type="text" bind:value={subject} />
     </div>
 
@@ -668,7 +683,7 @@
         <button
           type="button"
           onclick={() => (attachError = '')}
-          aria-label={context.t('Close', 'Fermer')}>✕</button
+          aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
         >
       </div>
     {/if}
@@ -694,11 +709,17 @@
               />
             </svg>
             <span class="attach-name" use:tip={att.name}>{att.name}</span>
-            <span class="attach-size">{formatSize(att.size)}</span>
+            <span class="attach-size">{formatSize(context, att.size)}</span>
             <button
               type="button"
               class="attach-remove"
-              aria-label={context.t('Remove attachment', 'Retirer la pièce jointe')}
+              aria-label={context.t(
+                'Remove attachment',
+                'Retirer la pièce jointe',
+                'Anhang entfernen',
+                'Quitar archivo adjunto',
+                '添付ファイルを削除',
+              )}
               onclick={() => removeAttachment(att.path)}>✕</button
             >
           </span>
@@ -719,14 +740,23 @@
       {context.t(
         'This message has not been sent or saved as a draft. Close it and discard your changes?',
         "Ce message n'a été ni envoyé ni enregistré comme brouillon. Le fermer et abandonner vos changements?",
+        'Diese Nachricht wurde weder gesendet noch als Entwurf gespeichert. Schließen und deine Änderungen verwerfen?',
+        'Este mensaje no se ha enviado ni guardado como borrador. ¿Cerrarlo y descartar tus cambios?',
+        'このメッセージは送信も下書き保存もされていません。閉じて変更を破棄しますか？',
       )}
     </p>
     <div class="confirm-actions">
       <button class="confirm-cancel" onclick={keepEditing}
-        >{context.t('Keep editing', 'Continuer la rédaction')}</button
+        >{context.t(
+          'Keep editing',
+          'Continuer la rédaction',
+          'Weiter bearbeiten',
+          'Seguir editando',
+          '編集を続ける',
+        )}</button
       >
       <button class="confirm-discard" onclick={discardAndClose}
-        >{context.t('Discard', 'Abandonner')}</button
+        >{context.t('Discard', 'Abandonner', 'Verwerfen', 'Descartar', '破棄')}</button
       >
     </div>
   </div>
@@ -742,19 +772,34 @@
       {context.t(
         'This message has not been sent or saved as a draft. Open the new message instead?',
         "Ce message n'a été ni envoyé ni enregistré comme brouillon. Ouvrir le nouveau message à la place?",
+        'Diese Nachricht wurde weder gesendet noch als Entwurf gespeichert. Stattdessen die neue Nachricht öffnen?',
+        'Este mensaje no se ha enviado ni guardado como borrador. ¿Abrir el nuevo mensaje en su lugar?',
+        'このメッセージは送信も下書き保存もされていません。代わりに新しいメッセージを開きますか？',
       )}
     </p>
     <div class="confirm-actions">
       <button class="confirm-cancel" onclick={keepCurrentMessage}
-        >{context.t('Keep writing', 'Continuer la rédaction')}</button
+        >{context.t(
+          'Keep writing',
+          'Continuer la rédaction',
+          'Weiterschreiben',
+          'Seguir escribiendo',
+          '作成を続ける',
+        )}</button
       >
       {#if canSaveDraft}
         <button class="confirm-cancel" onclick={() => void saveThenReplace()}
-          >{context.t('Save as draft', 'Enregistrer comme brouillon')}</button
+          >{context.t(
+            'Save as draft',
+            'Enregistrer comme brouillon',
+            'Als Entwurf speichern',
+            'Guardar como borrador',
+            '下書きとして保存',
+          )}</button
         >
       {/if}
       <button class="confirm-discard" onclick={discardAndReplace}
-        >{context.t('Discard', 'Abandonner')}</button
+        >{context.t('Discard', 'Abandonner', 'Verwerfen', 'Descartar', '破棄')}</button
       >
     </div>
   </div>

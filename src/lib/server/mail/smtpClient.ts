@@ -11,7 +11,9 @@
 //==============================================================================
 
 import SMTPConnection from 'nodemailer/lib/smtp-connection';
-import { stepText, type Auth, type Translator, type TestReport, type TestStep } from './imapClient';
+import { joinedList } from '../../common/format';
+import type { Translator } from '../../common/translator';
+import { stepText, type Auth, type TestReport, type TestStep } from './imapClient';
 
 const step = (label: string, ok: boolean, detail: string): TestStep => ({ label, ok, detail });
 
@@ -124,6 +126,8 @@ export async function smtpConnectionTest(
  * Submit one message: connect -> AUTH -> MAIL FROM -> RCPT TO (each recipient)
  * -> DATA -> QUIT.
  * This is the point of no return of a send: once it resolves, the mail is out.
+ * `tr` words the errors in the user's language (the server's own reply stays
+ * as it wrote it).
  */
 export async function smtpSend(
   host: string,
@@ -133,6 +137,7 @@ export async function smtpSend(
   envelopeFrom: string,
   recipients: string[],
   message: Buffer,
+  tr: Translator,
 ): Promise<void> {
   const conn = newConnection(host, port);
   try {
@@ -142,13 +147,34 @@ export async function smtpSend(
       conn.send({ from: envelopeFrom, to: recipients }, message, (err, info) => {
         if (err) return reject(err);
         if (info?.rejected?.length) {
-          return reject(new Error(`the server refused: ${info.rejected.join(', ')}`));
+          const list = joinedList(info.rejected.map(String));
+          return reject(
+            new Error(
+              tr.t(
+                `the server refused: ${list.comma}`,
+                `le serveur a refusé ces adresses : ${list.comma}`,
+                `vom Server abgelehnt: ${list.comma}`,
+                `el servidor rechazó estas direcciones: ${list.comma}`,
+                `サーバーが拒否しました：${list.ja}`,
+              ),
+            ),
+          );
         }
         resolve();
       });
     });
   } catch (e) {
-    throw new Error(`SMTP: ${detailOf(e)}`, { cause: e });
+    const detail = detailOf(e);
+    throw new Error(
+      tr.t(
+        `SMTP: ${detail}`,
+        `SMTP : ${detail}`,
+        `SMTP: ${detail}`,
+        `SMTP: ${detail}`,
+        `SMTP：${detail}`,
+      ),
+      { cause: e },
+    );
   } finally {
     quit(conn);
   }

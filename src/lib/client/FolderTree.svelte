@@ -13,6 +13,7 @@ menus; this draws them.
 =============================================================================-->
 <script lang="ts">
   import { getAppContext } from '$lib/common/context.svelte';
+  import { labelParts } from '$lib/common/i18n';
   import { accountLabel, aliasSummary, roleLabel, ROLES, type Role } from '$lib/common/mailLabels';
   import type { TreeAccount, UnreadCount } from '$lib/client/mailTypes';
   import { tip } from '$lib/client/tooltip';
@@ -115,6 +116,21 @@ menus; this draws them.
   }
 
   /**
+   * The empty tree's sentence, cut where its Settings link goes.
+   */
+  const emptyParts = $derived(
+    labelParts(
+      context.t(
+        'No accounts yet - add one in {settings}.',
+        "Aucun compte pour l'instant - ajoutez-en un dans les {settings}.",
+        'Noch keine Konten - füge eines unter {settings} hinzu.',
+        'Aún no hay cuentas - añade una en {settings}.',
+        'アカウントはまだありません。{settings}で追加してください。',
+      ),
+    ),
+  );
+
+  /**
    * The empty tree's "Settings" link: open Settings on its Accounts section
    * (AppSettings.svelte listens for this app-internal event).
    */
@@ -142,11 +158,35 @@ menus; this draws them.
           class:open={expandedRoles[role]}
           disabled={treeAccounts.length === 0}
           use:tip={expandedRoles[role]
-            ? context.t('Hide the accounts', 'Masquer les comptes')
-            : context.t('Show each account', 'Afficher chaque compte')}
+            ? context.t(
+                'Hide the accounts',
+                'Masquer les comptes',
+                'Konten ausblenden',
+                'Ocultar las cuentas',
+                'アカウントを非表示',
+              )
+            : context.t(
+                'Show each account',
+                'Afficher chaque compte',
+                'Jedes Konto anzeigen',
+                'Mostrar cada cuenta',
+                '各アカウントを表示',
+              )}
           aria-label={expandedRoles[role]
-            ? context.t('Hide the accounts', 'Masquer les comptes')
-            : context.t('Show each account', 'Afficher chaque compte')}
+            ? context.t(
+                'Hide the accounts',
+                'Masquer les comptes',
+                'Konten ausblenden',
+                'Ocultar las cuentas',
+                'アカウントを非表示',
+              )
+            : context.t(
+                'Show each account',
+                'Afficher chaque compte',
+                'Jedes Konto anzeigen',
+                'Mostrar cada cuenta',
+                '各アカウントを表示',
+              )}
           aria-expanded={!!expandedRoles[role]}
           onclick={() => ontogglerole(role)}>{expandedRoles[role] ? '▼' : '❖'}</button
         >
@@ -205,16 +245,42 @@ menus; this draws them.
           class="twisty"
           class:open={feedsExpanded}
           use:tip={feedsExpanded
-            ? context.t('Hide the feeds', 'Masquer les flux')
-            : context.t('Show each feed', 'Afficher chaque flux')}
+            ? context.t(
+                'Hide the feeds',
+                'Masquer les flux',
+                'Feeds ausblenden',
+                'Ocultar los canales',
+                'フィードを非表示',
+              )
+            : context.t(
+                'Show each feed',
+                'Afficher chaque flux',
+                'Jeden Feed anzeigen',
+                'Mostrar cada canal',
+                '各フィードを表示',
+              )}
           aria-label={feedsExpanded
-            ? context.t('Hide the feeds', 'Masquer les flux')
-            : context.t('Show each feed', 'Afficher chaque flux')}
+            ? context.t(
+                'Hide the feeds',
+                'Masquer les flux',
+                'Feeds ausblenden',
+                'Ocultar los canales',
+                'フィードを非表示',
+              )
+            : context.t(
+                'Show each feed',
+                'Afficher chaque flux',
+                'Jeden Feed anzeigen',
+                'Mostrar cada canal',
+                '各フィードを表示',
+              )}
           aria-expanded={feedsExpanded}
           onclick={ontogglefeeds}>{feedsExpanded ? '▼' : '❖'}</button
         >
         <button class="label" onclick={() => onselectfeed(null)} ondblclick={ontogglefeeds}>
-          <span class="label-text">{context.t('Feeds', 'Flux')}</span>
+          <span class="label-text"
+            >{context.t('Feeds', 'Flux', 'Feeds', 'Canales', 'フィード')}</span
+          >
           {#if feedsRootUnread() > 0}
             <span class="unread-badge">{feedsRootUnread()}</span>
           {/if}
@@ -247,13 +313,13 @@ menus; this draws them.
 </ul>
 {#if treeAccounts.length === 0 && feeds.length === 0}
   <p class="tree-empty">
-    {context.t(
-      'No accounts yet - add one in',
-      "Aucun compte pour l'instant - ajoutez-en un dans les",
-    )}
-    <button class="tree-empty-link" type="button" onclick={openAccountsSettings}
-      >{context.t('Settings', 'Paramètres')}</button
-    >.
+    {#each emptyParts as part, i (i)}
+      {#if part.slot === 'settings'}
+        <button class="tree-empty-link" type="button" onclick={openAccountsSettings}
+          >{context.t('Settings', 'Paramètres', 'Einstellungen', 'Ajustes', '設定')}</button
+        >
+      {:else}{part.text}{/if}
+    {/each}
   </p>
 {/if}
 

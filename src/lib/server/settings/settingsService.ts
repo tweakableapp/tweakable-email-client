@@ -10,38 +10,39 @@
 import { runInTransaction } from '../dbUtils';
 import { getSetting, upsertSetting } from './settingsRepository';
 import type { ContextServer } from '../context';
+import { LANGS, type Lang, normalizeLang } from '../../common/i18n';
 
 const LANG_KEY = 'lang';
 
-// The app's OWN interface language (en | fr), persisted in the app's database.
-// Seeded on the server (+layout.server.ts) so the first render is already in
-// the right language, and switched live from Settings > General.
+// The app's OWN interface language (i18n.ts LANGS), persisted in the app's
+// database. Seeded on the server (+layout.server.ts) so the first render is
+// already in the right language, and switched live from Settings > Language.
 
 /**
  * The language the app starts in while none is saved: the one the Core passes
  * (its assistant's language, TWEAKABLE_DEFAULT_LANG), else English - also when
  * the app runs without a Core.
  */
-export function defaultLang(): 'en' | 'fr' {
-  return process.env.TWEAKABLE_DEFAULT_LANG === 'fr' ? 'fr' : 'en';
+export function defaultLang(): Lang {
+  return normalizeLang(process.env.TWEAKABLE_DEFAULT_LANG);
 }
 
 /**
- * The interface language: the one saved in Settings > General, else
+ * The interface language: the one saved in Settings > Language, else
  * defaultLang(). Read on the server so the first render is already in the right
  * language.
  */
-export async function getLang(context: ContextServer): Promise<'en' | 'fr'> {
+export async function getLang(context: ContextServer): Promise<Lang> {
   const saved = await getSetting(context, LANG_KEY);
-  return saved === 'fr' || saved === 'en' ? saved : defaultLang();
+  return saved !== null && LANGS.includes(saved) ? saved : defaultLang();
 }
 
 /**
  * Persist the interface language (coerced to a supported value) in one
  * transaction.
  */
-export async function saveLang(context: ContextServer, lang: unknown): Promise<'en' | 'fr'> {
-  const clean = lang === 'fr' ? 'fr' : 'en';
+export async function saveLang(context: ContextServer, lang: unknown): Promise<Lang> {
+  const clean = normalizeLang(lang);
   await runInTransaction(context, (ctx) => upsertSetting(ctx, LANG_KEY, clean));
   return clean;
 }

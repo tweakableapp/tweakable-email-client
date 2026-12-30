@@ -35,6 +35,7 @@ hears what it pushes through `listen`
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { getAppContext } from '$lib/common/context.svelte';
+  import { listDate } from '$lib/common/dateLocale';
   import { invoke, invokeStrict, listen, logClient, mailBridge } from '$lib/client/backend';
   import { accountLabel, roleLabel, ROLES, type Role } from '$lib/common/mailLabels';
   import MetaBadge from '$lib/client/MetaBadge.svelte';
@@ -696,6 +697,9 @@ hears what it pushes through `listen`
       actionError = context.t(
         'Only .eml files (email messages) can be opened by dropping them here.',
         'Seuls les fichiers .eml (messages courriel) peuvent être ouverts en les déposant ici.',
+        'Nur .eml-Dateien (E-Mail-Nachrichten) lassen sich durch Ablegen hier öffnen.',
+        'Solo los archivos .eml (mensajes de correo) se pueden abrir soltándolos aquí.',
+        'ここにドロップして開けるのは.emlファイル（メールメッセージ）だけです。',
       );
     }
     void openEmlFiles(emls);
@@ -773,7 +777,16 @@ hears what it pushes through `listen`
    * The file-type filter of the .eml dialogs.
    */
   const emlFilters = () => [
-    { name: context.t('Email messages', 'Messages courriel'), extensions: ['eml'] },
+    {
+      name: context.t(
+        'Email messages',
+        'Messages courriel',
+        'E-Mail-Nachrichten',
+        'Mensajes de correo',
+        'メールメッセージ',
+      ),
+      extensions: ['eml'],
+    },
   ];
 
   /**
@@ -787,7 +800,15 @@ hears what it pushes through `listen`
       const path = await mailBridge()?.saveDialog?.({ defaultName: name, filters: emlFilters() });
       if (!path) return; // cancelled
       await invokeStrict('message_save_eml', { id: m.id, path });
-      showDoneNotice(context.t('Message saved.', 'Message enregistré.'));
+      showDoneNotice(
+        context.t(
+          'Message saved.',
+          'Message enregistré.',
+          'Nachricht gespeichert.',
+          'Mensaje guardado.',
+          'メッセージを保存しました。',
+        ),
+      );
     } catch (e) {
       actionError = String(e);
     }
@@ -807,6 +828,9 @@ hears what it pushes through `listen`
       actionError = context.t(
         'Printing is only available in the app.',
         "L'impression n'est disponible que dans l'application.",
+        'Drucken ist nur in der App verfügbar.',
+        'La impresión solo está disponible en la app.',
+        '印刷はアプリでのみ利用できます。',
       );
       return;
     }
@@ -828,6 +852,9 @@ hears what it pushes through `listen`
       actionError = context.t(
         `The message could not be printed: ${r.reason}`,
         `Le message n'a pas pu être imprimé : ${r.reason}`,
+        `Die Nachricht konnte nicht gedruckt werden: ${r.reason}`,
+        `No se pudo imprimir el mensaje: ${r.reason}`,
+        `メッセージを印刷できませんでした：${r.reason}`,
       );
     }
   }
@@ -883,10 +910,16 @@ hears what it pushes through `listen`
         ? context.t(
             `Importing 1 message into ${folder}…`,
             `Importation d'un message dans ${folder}…`,
+            `1 Nachricht wird in ${folder} importiert…`,
+            `Importando 1 mensaje en ${folder}…`,
+            `1件のメッセージを${folder}にインポートしています…`,
           )
         : context.t(
             `Importing ${paths.length} messages into ${folder}…`,
             `Importation de ${paths.length} messages dans ${folder}…`,
+            `${paths.length} Nachrichten werden in ${folder} importiert…`,
+            `Importando ${paths.length} mensajes en ${folder}…`,
+            `${paths.length}件のメッセージを${folder}にインポートしています…`,
           );
     try {
       const r = await invokeStrict<{ imported: number; warning: string }>('folder_import_eml', {
@@ -899,8 +932,20 @@ hears what it pushes through `listen`
       if (n > 0)
         showDoneNotice(
           n === 1
-            ? context.t('1 message imported.', '1 message importé.')
-            : context.t(`${n} messages imported.`, `${n} messages importés.`),
+            ? context.t(
+                '1 message imported.',
+                '1 message importé.',
+                '1 Nachricht importiert.',
+                '1 mensaje importado.',
+                '1件のメッセージをインポートしました。',
+              )
+            : context.t(
+                `${n} messages imported.`,
+                `${n} messages importés.`,
+                `${n} Nachrichten importiert.`,
+                `${n} mensajes importados.`,
+                `${n}件のメッセージをインポートしました。`,
+              ),
         );
       // Accepted by the server but not in the folder (e.g. Gmail already holds
       // that message).
@@ -928,6 +973,9 @@ hears what it pushes through `listen`
       actionError = context.t(
         'The compose window is only available in the app.',
         "La fenêtre de rédaction n'est disponible que dans l'application.",
+        'Das Fenster zum Verfassen ist nur in der App verfügbar.',
+        'La ventana de redacción solo está disponible en la app.',
+        '作成ウィンドウはアプリでのみ利用できます。',
       );
       return;
     }
@@ -1174,6 +1222,24 @@ hears what it pushes through `listen`
    */
   let searchOpen = $state(false);
   let searchQuery = $state('');
+  /**
+   * The search as typed, without its outer spaces: what the list is searched
+   * for (the empty-list text quotes it).
+   */
+  const trimmedQuery = $derived(searchQuery.trim());
+  /**
+   * The search bar's count of the messages found.
+   */
+  const foundText = $derived.by(() => {
+    const n = messages.length;
+    return context.t(
+      `${n} found`,
+      `${n} ${n > 1 ? 'trouvés' : 'trouvé'}`,
+      `${n} gefunden`,
+      `${n} ${n === 1 ? 'encontrado' : 'encontrados'}`,
+      `${n}件見つかりました`,
+    );
+  });
   let searchInput = $state<HTMLInputElement | null>(null);
   /**
    * The message list's scroll container, so a fresh list can be parked at its
@@ -1196,23 +1262,9 @@ hears what it pushes through `listen`
   // readingPaneRef.openFind() (Ctrl+F / app://find below).
 
   /**
-   * Date shown in the list AND the reading-pane header = a fixed
-   * `YYYY-MM-DD, HH:MM` (24h, local time), built by hand so it is stable
-   * regardless of locale, except that the date part is replaced by
-   * "today"/"yesterday" when it falls on the current or previous local day.
+   * The date shown in the list AND the reading-pane header.
    */
-  function formatDate(secs: number): string {
-    const d = new Date(secs * 1000);
-    const p = (n: number) => String(n).padStart(2, '0');
-    const time = `${p(d.getHours())}:${p(d.getMinutes())}`;
-    // Local-midnight day index, so the comparison ignores the time of day.
-    const dayOf = (x: Date) =>
-      Math.floor(new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime() / 86400000);
-    const delta = dayOf(new Date()) - dayOf(d);
-    if (delta === 0) return `${context.t('today', "aujourd'hui")}, ${time}`;
-    if (delta === 1) return `${context.t('yesterday', 'hier')}, ${time}`;
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}, ${time}`;
-  }
+  const formatDate = (secs: number) => listDate(context, secs);
 
   /**
    * Load the message list from the DB for the folder-tree selection: one role,
@@ -1232,7 +1284,7 @@ hears what it pushes through `listen`
    * view out from under you.
    */
   async function loadMessages(toEnd = false) {
-    const q = searchQuery.trim();
+    const q = trimmedQuery;
     // A changed query means a different set of rows around whatever stays
     // selected - see the scroll at the end.
     const queryChanged = q !== searchApplied;
@@ -2331,7 +2383,7 @@ hears what it pushes through `listen`
         (selectedMessage
           ? `, with the message messages.id ${selectedMessage.id} open in the reading pane`
           : ', with no message open') +
-        (searchQuery.trim() ? ', the list filtered by a search' : '');
+        (trimmedQuery ? ', the list filtered by a search' : '');
     }
     if (emlFiles.length) where += `; the .eml viewer is open (${emlFiles.length} file(s))`;
     window.tweakable?.assistant?.setContext?.(`${where}.`);
@@ -2687,7 +2739,13 @@ hears what it pushes through `listen`
     unlisten.push(
       listen<{ accountName: string }>('sync://progress', (p) => {
         if (syncing && !syncStopping) {
-          syncStatus = context.t(`Checking ${p.accountName}…`, `Vérification de ${p.accountName}…`);
+          syncStatus = context.t(
+            `Checking ${p.accountName}…`,
+            `Vérification de ${p.accountName}…`,
+            `${p.accountName} wird geprüft…`,
+            `Comprobando ${p.accountName}…`,
+            `${p.accountName}をチェック中…`,
+          );
         }
       }),
     );
@@ -2705,7 +2763,15 @@ hears what it pushes through `listen`
     // Drafts view is open.
     unlisten.push(
       listen<{ sourceId: number | null; newId: number | null }>('draft://saved', (p) => {
-        showDoneNotice(context.t('Draft saved.', 'Brouillon enregistré.'));
+        showDoneNotice(
+          context.t(
+            'Draft saved.',
+            'Brouillon enregistré.',
+            'Entwurf gespeichert.',
+            'Borrador guardado.',
+            '下書きを保存しました。',
+          ),
+        );
         const { sourceId, newId } = p ?? { sourceId: null, newId: null };
         void (async () => {
           await loadMessages();
@@ -2740,6 +2806,9 @@ hears what it pushes through `listen`
         actionError = context.t(
           'The unread-mail tray icon could not be shown: this desktop has no system tray.',
           "L'icône de courrier non lu n'a pas pu être affichée : ce bureau n'a pas de zone de notification.",
+          'Das Symbol für ungelesene E-Mails konnte nicht angezeigt werden: Dieser Desktop hat keinen Infobereich.',
+          'No se pudo mostrar el icono de correo no leído: este escritorio no tiene bandeja del sistema.',
+          '未読メールのトレイアイコンを表示できませんでした：このデスクトップにはシステムトレイがありません。',
         );
       }),
     );
@@ -2786,7 +2855,13 @@ hears what it pushes through `listen`
     syncing = true;
     syncStopping = false;
     clearTimeout(syncStatusTimer);
-    syncStatus = context.t('Connecting…', 'Connexion…');
+    syncStatus = context.t(
+      'Connecting…',
+      'Connexion…',
+      'Verbindung wird hergestellt…',
+      'Conectando…',
+      '接続中…',
+    );
     syncFailures = [];
     try {
       const results = (await invokeStrict<SyncResult[]>('sync_run', { accountId, autoOnly })) ?? [];
@@ -2794,33 +2869,68 @@ hears what it pushes through `listen`
       const rescued = results.reduce((n, r) => n + (r.rescued ?? 0), 0);
       const blocked = results.reduce((n, r) => n + (r.blocked ?? 0), 0);
       syncFailures = results.filter((r) => !r.ok);
-      syncStatus =
-        (syncStopping
+      const failed = syncFailures.length;
+      // "N new messages", each language with its own plural (French keeps 0
+      // singular): every outcome below says it.
+      const news = {
+        en: added === 1 ? '1 new message' : `${added} new messages`,
+        fr: added > 1 ? `${added} nouveaux messages` : `${added} nouveau message`,
+        de: added === 1 ? '1 neue Nachricht' : `${added} neue Nachrichten`,
+        es: added === 1 ? '1 mensaje nuevo' : `${added} mensajes nuevos`,
+        ja: `新着メッセージ${added}件`,
+      };
+      const outcome = syncStopping
+        ? context.t(
+            `Update stopped - ${news.en}`,
+            `Mise à jour arrêtée - ${news.fr}`,
+            `Aktualisierung angehalten - ${news.de}`,
+            `Actualización detenida - ${news.es}`,
+            `更新を中止しました：${news.ja}`,
+          )
+        : failed
           ? context.t(
-              `Update stopped - ${added} new message(s)`,
-              `Mise à jour arrêtée - ${added} nouveau(x) message(s)`,
+              `${news.en}, ${failed === 1 ? '1 account' : `${failed} accounts`} failed`,
+              `${news.fr}, ${failed === 1 ? '1 compte' : `${failed} comptes`} en échec`,
+              `${news.de}, Fehler bei ${failed === 1 ? '1 Konto' : `${failed} Konten`}`,
+              `${news.es}, ${failed === 1 ? '1 cuenta' : `${failed} cuentas`} con error`,
+              `${news.ja}、${failed}件のアカウントで失敗`,
             )
-          : syncFailures.length
-            ? context.t(
-                `${added} new message(s), ${syncFailures.length} account(s) failed`,
-                `${added} nouveau(x) message(s), ${syncFailures.length} compte(s) en échec`,
-              )
-            : context.t(
-                `Up to date - ${added} new message(s)`,
-                `À jour - ${added} nouveau(x) message(s)`,
-              )) +
-        (rescued
-          ? context.t(` ${rescued} rescued from spam.`, ` ${rescued} sauvé(s) des pourriels.`)
-          : '') +
-        (blocked
-          ? context.t(` ${blocked} moved to spam.`, ` ${blocked} déplacé(s) vers les pourriels.`)
-          : '');
+          : context.t(
+              `Up to date - ${news.en}`,
+              `À jour - ${news.fr}`,
+              `Aktuell - ${news.de}`,
+              `Actualizado - ${news.es}`,
+              `最新の状態：${news.ja}`,
+            );
+      const rescuedText = rescued
+        ? context.t(
+            `, ${rescued} rescued from spam`,
+            `, ${rescued} ${rescued === 1 ? 'sauvé' : 'sauvés'} des pourriels`,
+            `, ${rescued} aus dem Spam-Ordner gerettet`,
+            `, ${rescued} ${rescued === 1 ? 'rescatado' : 'rescatados'} de Spam`,
+            `、迷惑メールから${rescued}件を救出`,
+          )
+        : '';
+      const blockedText = blocked
+        ? context.t(
+            `, ${blocked} moved to spam`,
+            `, ${blocked} ${blocked === 1 ? 'déplacé' : 'déplacés'} vers les pourriels`,
+            `, ${blocked} in den Spam-Ordner verschoben`,
+            `, ${blocked} ${blocked === 1 ? 'movido' : 'movidos'} a Spam`,
+            `、${blocked}件を迷惑メールに移動`,
+          )
+        : '';
+      syncStatus = outcome + rescuedText + blockedText;
       await reloadAfterSync();
     } catch (e) {
       syncFailures = [];
+      const reason = String(e);
       syncStatus = context.t(
-        `Update failed: ${String(e)}`,
-        `Échec de la mise à jour : ${String(e)}`,
+        `Update failed: ${reason}`,
+        `Échec de la mise à jour : ${reason}`,
+        `Aktualisierung fehlgeschlagen: ${reason}`,
+        `Error al actualizar: ${reason}`,
+        `更新に失敗しました：${reason}`,
       );
     } finally {
       syncing = false;
@@ -2840,7 +2950,13 @@ hears what it pushes through `listen`
   async function stopSync() {
     if (!syncing || syncStopping) return;
     syncStopping = true;
-    syncStatus = context.t('Stopping…', 'Arrêt…');
+    syncStatus = context.t(
+      'Stopping…',
+      'Arrêt…',
+      'Wird angehalten…',
+      'Deteniendo…',
+      '中止しています…',
+    );
     await invoke('sync_stop');
   }
 
@@ -2991,18 +3107,26 @@ hears what it pushes through `listen`
   <section
     class="left"
     style="width: {leftW}px"
-    aria-label={context.t('Folders', 'Dossiers')}
+    aria-label={context.t('Folders', 'Dossiers', 'Ordner', 'Carpetas', 'フォルダー')}
     onkeydown={onLeftKeydown}
   >
     <header class="section-head">
-      <h2 class="section-title">{context.t('Folders', 'Dossiers')}</h2>
+      <h2 class="section-title">
+        {context.t('Folders', 'Dossiers', 'Ordner', 'Carpetas', 'フォルダー')}
+      </h2>
       <button
         class="section-action"
         disabled={syncing || feedRefreshing || (treeAccounts.length === 0 && feeds.length === 0)}
         onclick={updateAll}
         >{syncing || feedRefreshing
-          ? context.t('Updating…', 'Mise à jour…')
-          : context.t('Update', 'Mettre à jour')}</button
+          ? context.t(
+              'Updating…',
+              'Mise à jour…',
+              'Wird aktualisiert…',
+              'Actualizando…',
+              '更新しています…',
+            )
+          : context.t('Update', 'Mettre à jour', 'Aktualisieren', 'Actualizar', '更新')}</button
       >
     </header>
     <!-- Right-click under the tree (not on a row, which has its own menu): the
@@ -3040,7 +3164,13 @@ hears what it pushes through `listen`
       role="separator"
       aria-orientation="vertical"
       onpointerdown={resizeLeft}
-      use:tip={context.t('Drag to resize', 'Glisser pour redimensionner')}
+      use:tip={context.t(
+        'Drag to resize',
+        'Glisser pour redimensionner',
+        'Ziehen, um die Größe zu ändern',
+        'Arrastra para cambiar el tamaño',
+        'ドラッグしてサイズを変更',
+      )}
     ></div>
   </section>
 
@@ -3086,8 +3216,20 @@ hears what it pushes through `listen`
             <button
               class="icon-btn"
               class:active={searchOpen}
-              use:tip={context.t('Search messages', 'Rechercher dans les messages')}
-              aria-label={context.t('Search messages', 'Rechercher dans les messages')}
+              use:tip={context.t(
+                'Search messages',
+                'Rechercher dans les messages',
+                'Nachrichten durchsuchen',
+                'Buscar mensajes',
+                'メッセージを検索',
+              )}
+              aria-label={context.t(
+                'Search messages',
+                'Rechercher dans les messages',
+                'Nachrichten durchsuchen',
+                'Buscar mensajes',
+                'メッセージを検索',
+              )}
               aria-expanded={searchOpen}
               onclick={toggleSearch}
             >
@@ -3109,8 +3251,20 @@ hears what it pushes through `listen`
             <button
               class="icon-btn toggle"
               class:on={unreadOnly}
-              use:tip={context.t('Show unread only', 'Afficher seulement les non lus')}
-              aria-label={context.t('Show unread only', 'Afficher seulement les non lus')}
+              use:tip={context.t(
+                'Show unread only',
+                'Afficher seulement les non lus',
+                'Nur ungelesene anzeigen',
+                'Mostrar solo no leídos',
+                '未読のみ表示',
+              )}
+              aria-label={context.t(
+                'Show unread only',
+                'Afficher seulement les non lus',
+                'Nur ungelesene anzeigen',
+                'Mostrar solo no leídos',
+                '未読のみ表示',
+              )}
               aria-pressed={unreadOnly}
               onclick={toggleUnreadOnly}
             >
@@ -3129,7 +3283,13 @@ hears what it pushes through `listen`
             </button>
             <!-- Compose: opens the separate "New message" window. -->
             <button class="section-action new-msg-btn" onclick={newMessage}
-              >{context.t('+ New Message', '+ Nouveau message')}</button
+              >{context.t(
+                '+ New Message',
+                '+ Nouveau message',
+                '+ Neue Nachricht',
+                '+ Nuevo mensaje',
+                '+ 新規メッセージ',
+              )}</button
             >
           </div>
         </header>
@@ -3160,22 +3320,35 @@ hears what it pushes through `listen`
               placeholder={context.t(
                 'Search subject, sender or content',
                 "Rechercher dans l'objet, l'expéditeur ou le contenu",
+                'Betreff, Absender oder Inhalt durchsuchen',
+                'Buscar en asunto, remitente o contenido',
+                '件名、差出人、本文を検索',
               )}
               bind:value={searchQuery}
               oninput={onSearchInput}
               onkeydown={onSearchKeydown}
             />
-            {#if searchQuery.trim()}
-              <span class="search-count"
-                >{context.t(`${messages.length} found`, `${messages.length} trouvé(s)`)}</span
-              >
+            {#if trimmedQuery}
+              <span class="search-count">{foundText}</span>
             {/if}
             <!-- Always-present close: shuts the search section (same as
                  re-clicking the magnifier). -->
             <button
               class="icon-btn search-close"
-              use:tip={context.t('Close search', 'Fermer la recherche')}
-              aria-label={context.t('Close search', 'Fermer la recherche')}
+              use:tip={context.t(
+                'Close search',
+                'Fermer la recherche',
+                'Suche schließen',
+                'Cerrar la búsqueda',
+                '検索を閉じる',
+              )}
+              aria-label={context.t(
+                'Close search',
+                'Fermer la recherche',
+                'Suche schließen',
+                'Cerrar la búsqueda',
+                '検索を閉じる',
+              )}
               onclick={toggleSearch}
             >
               <svg
@@ -3215,17 +3388,23 @@ hears what it pushes through `listen`
               senderW = s;
               dateW = d;
             }}
-            senderLabel={showRecipient ? context.t('To', 'À') : ''}
+            senderLabel={showRecipient ? context.t('To', 'À', 'An', 'Para', '宛先') : ''}
             selectedId={selectedMessageId}
             ctxTargetId={msgMenu?.message.id ?? null}
-            emptyText={searchQuery.trim()
+            emptyText={trimmedQuery
               ? context.t(
-                  `No messages match "${searchQuery.trim()}".`,
-                  `Aucun message ne correspond à « ${searchQuery.trim()} ».`,
+                  `No messages match "${trimmedQuery}".`,
+                  `Aucun message ne correspond à « ${trimmedQuery} ».`,
+                  `Keine Nachrichten passen zu „${trimmedQuery}“.`,
+                  `Ningún mensaje coincide con “${trimmedQuery}”.`,
+                  `「${trimmedQuery}」に一致するメッセージはありません。`,
                 )
               : context.t(
                   'No messages here. Press "Update" to fetch mail.',
                   'Aucun message ici. Appuyez sur « Mettre à jour » pour relever le courrier.',
+                  'Hier sind keine Nachrichten. Klicke auf „Aktualisieren“, um E-Mails abzurufen.',
+                  'No hay mensajes aquí. Pulsa “Actualizar” para recibir el correo.',
+                  'メッセージはありません。「更新」を押してメールを取得してください。',
                 )}
             {formatDate}
             onsort={sortBy}
@@ -3244,7 +3423,13 @@ hears what it pushes through `listen`
           role="separator"
           aria-orientation="horizontal"
           onpointerdown={resizeList}
-          use:tip={context.t('Drag to resize', 'Glisser pour redimensionner')}
+          use:tip={context.t(
+            'Drag to resize',
+            'Glisser pour redimensionner',
+            'Ziehen, um die Größe zu ändern',
+            'Arrastra para cambiar el tamaño',
+            'ドラッグしてサイズを変更',
+          )}
         ></div>
       </div>
 
@@ -3276,7 +3461,13 @@ hears what it pushes through `listen`
         onbodyel={(el) => (readBodyEl = el)}
         open={!!selectedMessage}
         subject={selectedMessage?.subject ?? ''}
-        emptyText={context.t('Select a message to read it.', 'Choisissez un message pour le lire.')}
+        emptyText={context.t(
+          'Select a message to read it.',
+          'Choisissez un message pour le lire.',
+          'Wähle eine Nachricht aus, um sie zu lesen.',
+          'Selecciona un mensaje para leerlo.',
+          'メッセージを選択すると表示されます。',
+        )}
         onemptycontextmenu={openEmlMenu}
         html={selectedMessage?.bodyHtml ?? ''}
         text={selectedMessage?.body ?? ''}
@@ -3302,16 +3493,28 @@ hears what it pushes through `listen`
               ? context.t(
                   'Favorite font - click to show the original font',
                   "Police favorite - cliquer pour voir la police d'origine",
+                  'Bevorzugte Schriftart - klicke, um die Originalschriftart anzuzeigen',
+                  'Fuente favorita - haz clic para mostrar la fuente original',
+                  'お気に入りのフォント：クリックすると元のフォントを表示',
                 )
               : context.t(
                   'Original font - click to use the favorite font',
                   "Police d'origine - cliquer pour utiliser la police favorite",
+                  'Originalschriftart - klicke, um die bevorzugte Schriftart zu verwenden',
+                  'Fuente original - haz clic para usar la fuente favorita',
+                  '元のフォント：クリックするとお気に入りのフォントを使用',
                 )}
             <button
               class="icon-btn toggle font-toggle"
               class:on={forceDefaultFont}
               use:tip={fontTip}
-              aria-label={context.t('Favorite font', 'Police favorite')}
+              aria-label={context.t(
+                'Favorite font',
+                'Police favorite',
+                'Bevorzugte Schriftart',
+                'Fuente favorita',
+                'お気に入りのフォント',
+              )}
               aria-pressed={forceDefaultFont}
               onclick={() => (forceDefaultFont = !forceDefaultFont)}
             >
@@ -3339,7 +3542,14 @@ hears what it pushes through `listen`
             <button
               class="section-action continue"
               disabled={bodyLoading || !!bodyError}
-              onclick={continueDraft}>{context.t('Continue…', 'Continuer…')}</button
+              onclick={continueDraft}
+              >{context.t(
+                'Continue…',
+                'Continuer…',
+                'Fortsetzen…',
+                'Continuar…',
+                '続きを書く…',
+              )}</button
             >
           {:else}
             <!-- Reply / Reply-all / Forward: open the composer prefilled (the
@@ -3350,19 +3560,28 @@ hears what it pushes through `listen`
             <button
               class="section-action primary"
               disabled={bodyLoading || !!bodyError}
-              onclick={() => reply(false)}>{context.t('Reply', 'Répondre')}</button
+              onclick={() => reply(false)}
+              >{context.t('Reply', 'Répondre', 'Antworten', 'Responder', '返信')}</button
             >
             {#if replyAllApplies}
               <button
                 class="section-action primary"
                 disabled={bodyLoading || !!bodyError}
-                onclick={() => reply(true)}>{context.t('Reply to all', 'Répondre à tous')}</button
+                onclick={() => reply(true)}
+                >{context.t(
+                  'Reply to all',
+                  'Répondre à tous',
+                  'Allen antworten',
+                  'Responder a todos',
+                  '全員に返信',
+                )}</button
               >
             {/if}
             <button
               class="section-action"
               disabled={bodyLoading || !!bodyError}
-              onclick={() => forward()}>{context.t('Forward', 'Transférer')}</button
+              onclick={() => forward()}
+              >{context.t('Forward', 'Transférer', 'Weiterleiten', 'Reenviar', '転送')}</button
             >
           {/if}
           <!-- "Spam" moves the message to its account's Spam folder. Not shown
@@ -3371,7 +3590,7 @@ hears what it pushes through `listen`
                background queue (see markSpam) - so no disabled/spinner. -->
           {#if selected.role !== 'drafts' && selected.role !== 'sent' && selected.role !== 'spam'}
             <button class="section-action" onclick={() => markSpam()}>
-              {context.t('Spam', 'Pourriel')}
+              {context.t('Spam', 'Pourriel', 'Spam', 'Spam', '迷惑メールにする')}
             </button>
           {/if}
           <!-- "Not spam" is the inverse, shown only in the Spam view: trust the
@@ -3380,7 +3599,13 @@ hears what it pushes through `listen`
           -->
           {#if selected.role === 'spam'}
             <button class="section-action" onclick={() => void notSpam()}>
-              {context.t('Not spam', 'Pas un pourriel')}
+              {context.t(
+                'Not spam',
+                'Pas un pourriel',
+                'Kein Spam',
+                'No es spam',
+                '迷惑メールではない',
+              )}
             </button>
           {/if}
           <!-- "Delete" moves the message to Trash; in the Trash folder it is a
@@ -3390,8 +3615,14 @@ hears what it pushes through `listen`
                (see deleteSelected) - so no disabled/spinner. -->
           <button class="section-action" onclick={deleteSelected}>
             {selected.role === 'trash'
-              ? context.t('Delete permanently', 'Supprimer définitivement')
-              : context.t('Delete', 'Supprimer')}
+              ? context.t(
+                  'Delete permanently',
+                  'Supprimer définitivement',
+                  'Endgültig löschen',
+                  'Eliminar definitivamente',
+                  '完全に削除',
+                )
+              : context.t('Delete', 'Supprimer', 'Löschen', 'Eliminar', '削除')}
           </button>
         {/snippet}
         {#snippet meta()}
@@ -3420,11 +3651,15 @@ hears what it pushes through `listen`
                 {:else}<span class="meta-email">{from.email}</span>{/if}
               </span>
               {#if showReplyTo}
-                <MetaBadge glyph="⇢" label={context.t('Reply-To', 'Répondre à')} value={replyTo} />
+                <MetaBadge
+                  glyph="⇢"
+                  label={context.t('Reply-To', 'Répondre à', 'Antwort an', 'Responder a', '返信先')}
+                  value={replyTo}
+                />
               {/if}
             </span>
             <span class="meta-item meta-to">
-              <span class="meta-prefix">{context.t('to', 'à')}</span>
+              <span class="meta-prefix">{context.t('to', 'à', 'an', 'para', '宛先')}</span>
               <span class="meta-value">
                 {#if to.name}<span class="meta-name">{to.name}</span><span class="meta-email"
                     >&lt;{to.email}&gt;</span
@@ -3434,7 +3669,13 @@ hears what it pushes through `listen`
               {#if showRecipients}
                 <MetaBadge
                   icon="users"
-                  label={context.t('Recipients', 'Destinataires')}
+                  label={context.t(
+                    'Recipients',
+                    'Destinataires',
+                    'Empfänger',
+                    'Destinatarios',
+                    '受信者',
+                  )}
                   value={recipients}
                 />
               {/if}
@@ -3453,8 +3694,20 @@ hears what it pushes through `listen`
       {#if selectedMessage && remoteModalOpen}
         <RemoteImagesModal
           options={remoteAllowOptions}
-          title={context.t('Display images', 'Afficher les images')}
-          intro={context.t('Always display images from:', 'Toujours afficher les images de :')}
+          title={context.t(
+            'Display images',
+            'Afficher les images',
+            'Bilder anzeigen',
+            'Mostrar imágenes',
+            '画像を表示',
+          )}
+          intro={context.t(
+            'Always display images from:',
+            'Toujours afficher les images de :',
+            'Bilder immer anzeigen von:',
+            'Mostrar siempre las imágenes de:',
+            '次の差出人からの画像を常に表示：',
+          )}
           onchoose={chooseAllow}
           onclose={() => (remoteModalOpen = false)}
         />
@@ -3462,10 +3715,19 @@ hears what it pushes through `listen`
       {#if notSpamChoice.open}
         <RemoteImagesModal
           options={notSpamChoice.options}
-          title={context.t('Keep out of spam', 'Garder hors des pourriels')}
+          title={context.t(
+            'Keep out of spam',
+            'Garder hors des pourriels',
+            'Nicht als Spam einstufen',
+            'Mantener fuera de Spam',
+            '迷惑メールにしない',
+          )}
           intro={context.t(
             'Never file mail as spam from:',
             'Ne jamais classer en pourriel le courrier de :',
+            'E-Mails nie als Spam einstufen von:',
+            'No marcar nunca como spam el correo de:',
+            '次の差出人からのメールを迷惑メールにしない：',
           )}
           onchoose={(key) => notSpamChoice.choose(key)}
           onclose={() => (notSpamChoice.open = false)}
@@ -3474,10 +3736,19 @@ hears what it pushes through `listen`
       {#if blockChoice.open}
         <RemoteImagesModal
           options={blockChoice.options}
-          title={context.t('Block sender', "Bloquer l'expéditeur")}
+          title={context.t(
+            'Block sender',
+            "Bloquer l'expéditeur",
+            'Absender blockieren',
+            'Bloquear remitente',
+            '差出人をブロック',
+          )}
           intro={context.t(
             'Move mail to spam from:',
             'Déplacer vers les pourriels le courrier de :',
+            'E-Mails in den Spam-Ordner verschieben von:',
+            'Mover a Spam el correo de:',
+            '次の差出人からのメールを迷惑メールに移動：',
           )}
           onchoose={(key) => blockChoice.choose(key)}
           onclose={() => (blockChoice.open = false)}
@@ -3551,7 +3822,7 @@ hears what it pushes through `listen`
           const m = msgMenu;
           msgMenu = null;
           if (m) void reply(false, m.message);
-        }}>{context.t('Reply', 'Répondre')}</button
+        }}>{context.t('Reply', 'Répondre', 'Antworten', 'Responder', '返信')}</button
       >
       {#if replyAllMakesSense(msgMenu.message)}
         <button
@@ -3560,7 +3831,14 @@ hears what it pushes through `listen`
             const m = msgMenu;
             msgMenu = null;
             if (m) void reply(true, m.message);
-          }}>{context.t('Reply to all', 'Répondre à tous')}</button
+          }}
+          >{context.t(
+            'Reply to all',
+            'Répondre à tous',
+            'Allen antworten',
+            'Responder a todos',
+            '全員に返信',
+          )}</button
         >
       {/if}
       <button
@@ -3569,7 +3847,7 @@ hears what it pushes through `listen`
           const m = msgMenu;
           msgMenu = null;
           if (m) void forward(m.message);
-        }}>{context.t('Forward', 'Transférer')}</button
+        }}>{context.t('Forward', 'Transférer', 'Weiterleiten', 'Reenviar', '転送')}</button
       >
       <div class="ctx-sep" role="separator"></div>
     {/if}
@@ -3584,8 +3862,20 @@ hears what it pushes through `listen`
         if (m) void setRead(m.message, m.message.unread);
       }}
       >{msgMenu.message.unread
-        ? context.t('Mark as read', 'Marquer comme lu')
-        : context.t('Mark as unread', 'Marquer comme non lu')}</button
+        ? context.t(
+            'Mark as read',
+            'Marquer comme lu',
+            'Als gelesen markieren',
+            'Marcar como leído',
+            '既読にする',
+          )
+        : context.t(
+            'Mark as unread',
+            'Marquer comme non lu',
+            'Als ungelesen markieren',
+            'Marcar como no leído',
+            '未読にする',
+          )}</button
     >
     <!-- "Move to" - a flyout listing every folder role except the current one.
          Hover (or click the parent) opens it; it flips leftward near the screen
@@ -3606,7 +3896,8 @@ hears what it pushes through `listen`
         disabled={mutating}
         onclick={() => (moveOpen = !moveOpen)}
       >
-        <span>{context.t('Move to', 'Déplacer vers')}</span>
+        <span>{context.t('Move to', 'Déplacer vers', 'Verschieben nach', 'Mover a', '移動先')}</span
+        >
         <span class="ctx-caret" aria-hidden="true">{moveLeft ? '◂' : '▸'}</span>
       </button>
       {#if moveOpen}
@@ -3634,7 +3925,7 @@ hears what it pushes through `listen`
           const m = msgMenu;
           msgMenu = null;
           if (m) markSpam(m.message.id);
-        }}>{context.t('Spam', 'Pourriel')}</button
+        }}>{context.t('Spam', 'Pourriel', 'Spam', 'Spam', '迷惑メールにする')}</button
       >
     {/if}
     <!-- "Not spam": in the Spam view, the same action as the reading pane's
@@ -3646,7 +3937,14 @@ hears what it pushes through `listen`
           const m = msgMenu;
           msgMenu = null;
           if (m) void notSpam(m.message);
-        }}>{context.t('Not spam', 'Pas un pourriel')}</button
+        }}
+        >{context.t(
+          'Not spam',
+          'Pas un pourriel',
+          'Kein Spam',
+          'No es spam',
+          '迷惑メールではない',
+        )}</button
       >
     {/if}
     <!-- "Block sender": in the Inbox, Spam and Trash views. Opens the grain
@@ -3661,7 +3959,14 @@ hears what it pushes through `listen`
           const m = msgMenu;
           msgMenu = null;
           if (m) void blockSender(m.message);
-        }}>{context.t('Block sender', "Bloquer l'expéditeur")}</button
+        }}
+        >{context.t(
+          'Block sender',
+          "Bloquer l'expéditeur",
+          'Absender blockieren',
+          'Bloquear remitente',
+          '差出人をブロック',
+        )}</button
       >
     {/if}
     <div class="ctx-sep" role="separator"></div>
@@ -3680,8 +3985,20 @@ hears what it pushes through `listen`
           forceDefaultFont = !forceDefaultFont;
         }}
         >{forceDefaultFont
-          ? context.t('Show original font', "Voir la police d'origine")
-          : context.t('Favorite font', 'Police favorite')}</button
+          ? context.t(
+              'Show original font',
+              "Voir la police d'origine",
+              'Originalschriftart anzeigen',
+              'Mostrar la fuente original',
+              '元のフォントを表示',
+            )
+          : context.t(
+              'Favorite font',
+              'Police favorite',
+              'Bevorzugte Schriftart',
+              'Fuente favorita',
+              'お気に入りのフォント',
+            )}</button
       >
     {/if}
     <!-- "Source": the raw message in the Source modal (the backend downloads it
@@ -3692,7 +4009,7 @@ hears what it pushes through `listen`
         const m = msgMenu;
         msgMenu = null;
         if (m) sourceMessageId = m.message.id;
-      }}>{context.t('Source', 'Source')}</button
+      }}>{context.t('Source', 'Source', 'Quelltext', 'Código fuente', 'ソース')}</button
     >
     <!-- "Save as…": the message as an .eml file (its raw source - see
          saveAsEml). -->
@@ -3702,7 +4019,14 @@ hears what it pushes through `listen`
         const m = msgMenu;
         msgMenu = null;
         if (m) void saveAsEml(m.message);
-      }}>{context.t('Save as…', 'Enregistrer sous…')}</button
+      }}
+      >{context.t(
+        'Save as…',
+        'Enregistrer sous…',
+        'Speichern unter…',
+        'Guardar como…',
+        '名前を付けて保存…',
+      )}</button
     >
     <!-- "Print…": the message with a header, through the system print dialog
          (see printMessage).
@@ -3716,7 +4040,7 @@ hears what it pushes through `listen`
         if (m) void printMessage(m.message);
       }}
     >
-      <span>{context.t('Print…', 'Imprimer…')}</span>
+      <span>{context.t('Print…', 'Imprimer…', 'Drucken…', 'Imprimir…', '印刷…')}</span>
       <span class="ctx-key" aria-hidden="true">{printKeyLabel}</span>
     </button>
   </ContextMenu>
@@ -3736,7 +4060,7 @@ hears what it pushes through `listen`
           const f = folderMenu;
           folderMenu = null;
           if (f) void updateFolders(f.accountId);
-        }}>{context.t('Update', 'Mettre à jour')}</button
+        }}>{context.t('Update', 'Mettre à jour', 'Aktualisieren', 'Actualizar', '更新')}</button
       >
     {/if}
     <button
@@ -3745,7 +4069,14 @@ hears what it pushes through `listen`
         const f = folderMenu;
         folderMenu = null;
         if (f) markFolderRead(f.role, f.accountId);
-      }}>{context.t('Mark all as read', 'Tout marquer comme lu')}</button
+      }}
+      >{context.t(
+        'Mark all as read',
+        'Tout marquer comme lu',
+        'Alle als gelesen markieren',
+        'Marcar todo como leído',
+        'すべて既読にする',
+      )}</button
     >
     <!-- "Import messages…": .eml files into this folder of the row's account
          (on a root row only when there is a single account - see
@@ -3759,7 +4090,14 @@ hears what it pushes through `listen`
           folderMenu = null;
           const accountId = f ? importAccountId(f.accountId) : null;
           if (f && accountId !== null) void importIntoFolder(f.role, accountId);
-        }}>{context.t('Import messages…', 'Importer des messages…')}</button
+        }}
+        >{context.t(
+          'Import messages…',
+          'Importer des messages…',
+          'Nachrichten importieren…',
+          'Importar mensajes…',
+          'メッセージをインポート…',
+        )}</button
       >
     {/if}
     {#if folderMenu.role === 'trash' || folderMenu.role === 'spam' || folderMenu.role === 'sent'}
@@ -3770,7 +4108,14 @@ hears what it pushes through `listen`
           const f = folderMenu;
           folderMenu = null;
           if (f) confirmEmpty = { role: f.role, accountId: f.accountId };
-        }}>{context.t('Delete all', 'Tout supprimer')}</button
+        }}
+        >{context.t(
+          'Delete all',
+          'Tout supprimer',
+          'Alle löschen',
+          'Eliminar todo',
+          'すべて削除',
+        )}</button
       >
     {/if}
   </ContextMenu>
@@ -3787,7 +4132,7 @@ hears what it pushes through `listen`
         const m = feedMenu;
         feedMenu = null;
         if (m) void refreshFeeds(m.feedId, true);
-      }}>{context.t('Update', 'Mettre à jour')}</button
+      }}>{context.t('Update', 'Mettre à jour', 'Aktualisieren', 'Actualizar', '更新')}</button
     >
     <button
       role="menuitem"
@@ -3795,7 +4140,14 @@ hears what it pushes through `listen`
         const m = feedMenu;
         feedMenu = null;
         if (m) void markFeedRead(m.feedId);
-      }}>{context.t('Mark all as read', 'Tout marquer comme lu')}</button
+      }}
+      >{context.t(
+        'Mark all as read',
+        'Tout marquer comme lu',
+        'Alle als gelesen markieren',
+        'Marcar todo como leído',
+        'すべて既読にする',
+      )}</button
     >
   </ContextMenu>
 {/if}
@@ -3809,7 +4161,14 @@ hears what it pushes through `listen`
       onclick={() => {
         emlMenu = null;
         void openEmlDialog();
-      }}>{context.t('Open an .eml file…', 'Ouvrir un fichier .eml…')}</button
+      }}
+      >{context.t(
+        'Open an .eml file…',
+        'Ouvrir un fichier .eml…',
+        'Eine .eml-Datei öffnen…',
+        'Abrir un archivo .eml…',
+        '.emlファイルを開く…',
+      )}</button
     >
   </ContextMenu>
 {/if}
@@ -3818,7 +4177,15 @@ hears what it pushes through `listen`
   <!-- Files dragged over the window (onWindowDrop): .eml files open in the
        viewer. Lets every pointer event through, to the window's handlers. -->
   <div class="drop-overlay" aria-hidden="true">
-    <p>{context.t('Drop .eml files to open them', 'Déposez des fichiers .eml pour les ouvrir')}</p>
+    <p>
+      {context.t(
+        'Drop .eml files to open them',
+        'Déposez des fichiers .eml pour les ouvrir',
+        'Lege .eml-Dateien hier ab, um sie zu öffnen',
+        'Suelta archivos .eml para abrirlos',
+        '.emlファイルをドロップして開く',
+      )}
+    </p>
   </div>
 {/if}
 
@@ -3838,14 +4205,21 @@ hears what it pushes through `listen`
         onclick={() => {
           const u = frameMenu?.imageUrl;
           if (u) void openImage(u);
-        }}>{context.t('Open', 'Ouvrir')}</button
+        }}>{context.t('Open', 'Ouvrir', 'Öffnen', 'Abrir', '開く')}</button
       >
       <button
         role="menuitem"
         onclick={() => {
           const u = frameMenu?.imageUrl;
           if (u) void saveImage(u);
-        }}>{context.t('Save image', "Enregistrer l'image")}</button
+        }}
+        >{context.t(
+          'Save image',
+          "Enregistrer l'image",
+          'Bild speichern',
+          'Guardar imagen',
+          '画像を保存',
+        )}</button
       >
       {#if isRemoteImage(frameMenu.imageUrl)}
         <button
@@ -3853,7 +4227,14 @@ hears what it pushes through `listen`
           onclick={() => {
             const u = frameMenu?.imageUrl;
             if (u) void copyLocation(u);
-          }}>{context.t('Copy image location', "Copier l'adresse de l'image")}</button
+          }}
+          >{context.t(
+            'Copy image location',
+            "Copier l'adresse de l'image",
+            'Bildadresse kopieren',
+            'Copiar la dirección de la imagen',
+            '画像のアドレスをコピー',
+          )}</button
         >
       {/if}
     {/if}
@@ -3863,7 +4244,14 @@ hears what it pushes through `listen`
         onclick={() => {
           const u = frameMenu?.linkUrl;
           if (u) void copyLocation(u);
-        }}>{context.t('Copy link location', "Copier l'adresse du lien")}</button
+        }}
+        >{context.t(
+          'Copy link location',
+          "Copier l'adresse du lien",
+          'Linkadresse kopieren',
+          'Copiar la dirección del enlace',
+          'リンクのアドレスをコピー',
+        )}</button
       >
     {/if}
   </ContextMenu>

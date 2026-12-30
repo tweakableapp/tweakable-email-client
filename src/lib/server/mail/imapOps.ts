@@ -21,10 +21,12 @@
 //    sequence number onto the wrong message.
 //
 // Folder paths are imapflow's DECODED paths (UTF-8, e.g. "Envoyés"); imapflow
-// encodes them back to modified UTF-7 on the wire.
+// encodes them back to modified UTF-7 on the wire. A `tr` argument (the
+// request's context) words the errors the user sees in their language.
 //==============================================================================
 
 import type { ImapFlow } from 'imapflow';
+import type { Translator } from '../../common/translator';
 import { parseHeaderBlock, structureHasAttachment, type NewMessage } from './mimeParse';
 
 /**
@@ -203,6 +205,7 @@ export async function syncFolder(
   mailbox: string,
   knownUidValidity: number,
   knownUids: Set<number>,
+  tr: Translator,
   signal?: AbortSignal,
 ): Promise<FolderSync> {
   const box = await client.mailboxOpen(mailbox);
@@ -243,7 +246,7 @@ export async function syncFolder(
     }
     for (const f of fetched) {
       if (!f.uid) continue;
-      const row = await parseHeaderBlock(f.headers ?? Buffer.alloc(0));
+      const row = await parseHeaderBlock(f.headers ?? Buffer.alloc(0), tr);
       row.uid = f.uid;
       row.unread = !isSeen(f.flags);
       row.flagged = isFlagged(f.flags);
@@ -261,8 +264,33 @@ export async function syncFolder(
   return { uidValidity, uidNext, uidValidityChanged, window, newMessages };
 }
 
-function checkUid(uid: number) {
-  if (!(uid > 0)) throw new Error(`invalid uid ${uid}`);
+function checkUid(uid: number, tr: Translator) {
+  if (!(uid > 0))
+    throw new Error(
+      tr.t(
+        `invalid uid ${uid}`,
+        `UID non valide : ${uid}`,
+        `ungültige UID: ${uid}`,
+        `UID no válido: ${uid}`,
+        `無効なUID：${uid}`,
+      ),
+    );
+}
+
+/**
+ * The error of an IMAP command (MOVE, APPEND) the server did not carry out on
+ * `mailbox`.
+ */
+function commandFailed(tr: Translator, command: string, mailbox: string): Error {
+  return new Error(
+    tr.t(
+      `${command} to ${mailbox} failed`,
+      `échec de ${command} vers ${mailbox}`,
+      `${command} in ${mailbox} fehlgeschlagen`,
+      `falló ${command} hacia ${mailbox}`,
+      `${mailbox}への${command}に失敗しました`,
+    ),
+  );
 }
 
 /**
@@ -275,13 +303,23 @@ export async function storeSeen(
   mailbox: string,
   uid: number,
   seen: boolean,
+  tr: Translator,
 ): Promise<void> {
-  checkUid(uid);
+  checkUid(uid, tr);
   await client.mailboxOpen(mailbox);
   const ok = seen
     ? await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
     : await client.messageFlagsRemove(String(uid), ['\\Seen'], { uid: true });
-  if (!ok) throw new Error('the server did not apply the flag change');
+  if (!ok)
+    throw new Error(
+      tr.t(
+        'the server did not apply the flag change',
+        "le serveur n'a pas appliqué le changement d'indicateur",
+        'der Server hat die Änderung der Markierung nicht übernommen',
+        'el servidor no aplicó el cambio de marca',
+        'サーバーがフラグの変更を適用しませんでした',
+      ),
+    );
 }
 
 /**
@@ -304,22 +342,37 @@ export async function moveMessage(
   srcMailbox: string,
   uid: number,
   destMailbox: string,
+  tr: Translator,
 ): Promise<void> {
-  checkUid(uid);
+  checkUid(uid, tr);
   await client.mailboxOpen(srcMailbox);
   const r = await client.messageMove(String(uid), destMailbox, { uid: true });
-  if (!r) throw new Error(`MOVE to ${destMailbox} failed`);
+  if (!r) throw commandFailed(tr, 'MOVE', destMailbox);
 }
 
 /**
  * Permanently delete one message (\Deleted + UID EXPUNGE, plain EXPUNGE without
  * UIDPLUS).
  */
-export async function deleteMessage(client: ImapFlow, mailbox: string, uid: number): Promise<void> {
-  checkUid(uid);
+export async function deleteMessage(
+  client: ImapFlow,
+  mailbox: string,
+  uid: number,
+  tr: Translator,
+): Promise<void> {
+  checkUid(uid, tr);
   await client.mailboxOpen(mailbox);
   const ok = await client.messageDelete(String(uid), { uid: true });
-  if (!ok) throw new Error('the server refused the delete');
+  if (!ok)
+    throw new Error(
+      tr.t(
+        'the server refused the delete',
+        'le serveur a refusé la suppression',
+        'der Server hat das Löschen abgelehnt',
+        'el servidor rechazó la eliminación',
+        'サーバーが削除を拒否しました',
+      ),
+    );
 }
 
 /**
@@ -331,14 +384,27 @@ export async function deleteMessage(client: ImapFlow, mailbox: string, uid: numb
  * the server's own expunge (slow on Gmail for a big folder), which the page
  * never waits on: "Delete all" is queued in the background (opQueue).
  */
-export async function emptyMailbox(client: ImapFlow, mailbox: string): Promise<number> {
+export async function emptyMailbox(
+  client: ImapFlow,
+  mailbox: string,
+  tr: Translator,
+): Promise<number> {
   const box = await client.mailboxOpen(mailbox);
   // Read the count first: imapflow updates `box` live, so after the expunge it
   // says 0.
   const count = box.exists;
   if (!count) return 0;
   const ok = await client.messageDelete('1:*');
-  if (!ok) throw new Error('the server refused to empty the folder');
+  if (!ok)
+    throw new Error(
+      tr.t(
+        'the server refused to empty the folder',
+        'le serveur a refusé de vider le dossier',
+        'der Server hat das Leeren des Ordners abgelehnt',
+        'el servidor se negó a vaciar la carpeta',
+        'サーバーがフォルダーを空にすることを拒否しました',
+      ),
+    );
   return count;
 }
 
@@ -349,6 +415,7 @@ export async function moveMailbox(
   client: ImapFlow,
   srcMailbox: string,
   destMailbox: string,
+  tr: Translator,
 ): Promise<number> {
   const box = await client.mailboxOpen(srcMailbox);
   // Read the count first: imapflow updates `box` live, so after the move it
@@ -356,7 +423,7 @@ export async function moveMailbox(
   const count = box.exists;
   if (!count) return 0;
   const r = await client.messageMove('1:*', destMailbox);
-  if (!r) throw new Error(`MOVE to ${destMailbox} failed`);
+  if (!r) throw commandFailed(tr, 'MOVE', destMailbox);
   return count;
 }
 
@@ -436,13 +503,16 @@ export async function appendDraft(
   client: ImapFlow,
   mailbox: string,
   message: Buffer,
+  tr: Translator,
 ): Promise<void> {
   const r = await client.append(mailbox, message, ['\\Draft', '\\Seen']);
-  if (!r) throw new Error(`APPEND to ${mailbox} failed`);
+  if (!r) throw commandFailed(tr, 'APPEND', mailbox);
 }
 
 /**
- * APPEND a just-sent message to Sent as already read (\Seen).
+ * APPEND a just-sent message to Sent as already read (\Seen). Its error only
+ * reaches the log (the send's follow-up never fails the send), so it stays in
+ * English.
  */
 export async function appendSent(
   client: ImapFlow,
@@ -464,9 +534,10 @@ export async function appendImported(
   mailbox: string,
   message: Buffer,
   date: Date | null,
+  tr: Translator,
 ): Promise<number | null> {
   const r = await client.append(mailbox, message, ['\\Seen'], date ?? undefined);
-  if (!r) throw new Error(`APPEND to ${mailbox} failed`);
+  if (!r) throw commandFailed(tr, 'APPEND', mailbox);
   return typeof r === 'object' && r.uid ? Number(r.uid) : null;
 }
 
@@ -498,9 +569,23 @@ export async function fetchRaws(
  * One message's complete raw source (BODY.PEEK[] - fetching never marks it
  * read).
  */
-export async function fetchRaw(client: ImapFlow, mailbox: string, uid: number): Promise<Buffer> {
+export async function fetchRaw(
+  client: ImapFlow,
+  mailbox: string,
+  uid: number,
+  tr: Translator,
+): Promise<Buffer> {
   await client.mailboxOpen(mailbox);
   const f = await client.fetchOne(String(uid), { uid: true, source: true }, { uid: true });
-  if (!f || !f.source) throw new Error(`message uid ${uid} is no longer on the server`);
+  if (!f || !f.source)
+    throw new Error(
+      tr.t(
+        `message uid ${uid} is no longer on the server`,
+        `le message (UID ${uid}) n'est plus sur le serveur`,
+        `die Nachricht (UID ${uid}) ist nicht mehr auf dem Server`,
+        `el mensaje (UID ${uid}) ya no está en el servidor`,
+        `メッセージ（UID ${uid}）はもうサーバーにありません`,
+      ),
+    );
   return f.source;
 }

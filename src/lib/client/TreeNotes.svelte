@@ -54,7 +54,7 @@ while there is one.
           <!-- Ends this update run (the account being polled is dropped, the
              rest skipped). -->
           <button class="note-stop" disabled={syncStopping} onclick={onstopsync}
-            >{context.t('Stop', 'Arrêter')}</button
+            >{context.t('Stop', 'Arrêter', 'Stoppen', 'Detener', '中止')}</button
           >
         {/if}
       </p>

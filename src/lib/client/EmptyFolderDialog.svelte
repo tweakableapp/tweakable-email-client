@@ -40,7 +40,7 @@ page empties the folder in the background (its op queue).
   class="confirm-backdrop"
   role="button"
   tabindex="-1"
-  aria-label={context.t('Cancel', 'Annuler')}
+  aria-label={context.t('Cancel', 'Annuler', 'Abbrechen', 'Cancelar', 'キャンセル')}
   onclick={oncancel}
   onkeydown={() => {}}
 ></div>
@@ -51,29 +51,49 @@ page empties the folder in the background (its op queue).
         ? context.t(
             `Move every message in the ${folder} folder of all accounts to Trash?`,
             `Déplacer vers la Corbeille tous les messages du dossier ${folder} de tous les comptes?`,
+            `Alle Nachrichten im Ordner „${folder}“ aller Konten in den Papierkorb verschieben?`,
+            `¿Mover a la Papelera todos los mensajes de la carpeta ${folder} de todas las cuentas?`,
+            `すべてのアカウントの${folder}フォルダーにあるすべてのメッセージをごみ箱に移動しますか？`,
           )
         : context.t(
             `Permanently delete every message in the ${folder} folder of all accounts? This cannot be undone.`,
             `Supprimer définitivement tous les messages du dossier ${folder} de tous les comptes? C'est irréversible.`,
+            `Alle Nachrichten im Ordner „${folder}“ aller Konten endgültig löschen? Das kann nicht rückgängig gemacht werden.`,
+            `¿Eliminar definitivamente todos los mensajes de la carpeta ${folder} de todas las cuentas? No se puede deshacer.`,
+            `すべてのアカウントの${folder}フォルダーにあるすべてのメッセージを完全に削除しますか？この操作は元に戻せません。`,
           )}
     {:else}
       {toTrash
         ? context.t(
             `Move every message in ${account}'s ${folder} folder to Trash?`,
             `Déplacer vers la Corbeille tous les messages du dossier ${folder} de ${account}?`,
+            `Alle Nachrichten im Ordner „${folder}“ des Kontos „${account}“ in den Papierkorb verschieben?`,
+            `¿Mover a la Papelera todos los mensajes de la carpeta ${folder} de ${account}?`,
+            `${account}の${folder}フォルダーにあるすべてのメッセージをごみ箱に移動しますか？`,
           )
         : context.t(
             `Permanently delete every message in ${account}'s ${folder} folder? This cannot be undone.`,
             `Supprimer définitivement tous les messages du dossier ${folder} de ${account}? C'est irréversible.`,
+            `Alle Nachrichten im Ordner „${folder}“ des Kontos „${account}“ endgültig löschen? Das kann nicht rückgängig gemacht werden.`,
+            `¿Eliminar definitivamente todos los mensajes de la carpeta ${folder} de ${account}? No se puede deshacer.`,
+            `${account}の${folder}フォルダーにあるすべてのメッセージを完全に削除しますか？この操作は元に戻せません。`,
           )}
     {/if}
   </p>
   <div class="confirm-actions">
-    <button class="confirm-cancel" onclick={oncancel}>{context.t('Cancel', 'Annuler')}</button>
+    <button class="confirm-cancel" onclick={oncancel}
+      >{context.t('Cancel', 'Annuler', 'Abbrechen', 'Cancelar', 'キャンセル')}</button
+    >
     <button class="confirm-delete" onclick={onconfirm}>
       {toTrash
-        ? context.t('Move to Trash', 'Déplacer vers la Corbeille')
-        : context.t('Delete all', 'Tout supprimer')}
+        ? context.t(
+            'Move to Trash',
+            'Déplacer vers la Corbeille',
+            'In den Papierkorb verschieben',
+            'Mover a la Papelera',
+            'ごみ箱に移動',
+          )
+        : context.t('Delete all', 'Tout supprimer', 'Alle löschen', 'Eliminar todo', 'すべて削除')}
     </button>
   </div>
 </div>

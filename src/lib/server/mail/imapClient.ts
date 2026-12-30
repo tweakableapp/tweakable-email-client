@@ -14,6 +14,7 @@
 import dns from 'node:dns/promises';
 import { ImapFlow } from 'imapflow';
 import { logInfo, logWarn, errText } from '../log';
+import type { Translator } from '../../common/translator';
 
 /**
  * How to authenticate an IMAP (or SMTP) session.
@@ -53,12 +54,6 @@ const RETRY_DELAYS_MS = [1000, 3000];
 const step = (label: string, ok: boolean, detail: string): TestStep => ({ label, ok, detail });
 
 /**
- * Anything with `t(en, fr)`: the request's context, so the report and the
- * errors read in the user's language.
- */
-export type Translator = { t(en: string, fr: string): string };
-
-/**
  * How a port is secured: 143 = STARTTLS (the upgrade), any other port =
  * implicit TLS.
  */
@@ -82,6 +77,9 @@ export function starttlsRefused(tr: Translator, host: string, reason: string): s
   return tr.t(
     `${host} did not secure the connection (${reason}) - your password was not sent. Use port 993 (SSL/TLS) if the server offers it.`,
     `${host} n'a pas sécurisé la connexion (${reason}) - votre mot de passe n'a pas été envoyé. Utilisez le port 993 (SSL/TLS) si le serveur le propose.`,
+    `${host} hat die Verbindung nicht abgesichert (${reason}) - dein Passwort wurde nicht gesendet. Verwende Port 993 (SSL/TLS), wenn der Server ihn anbietet.`,
+    `${host} no protegió la conexión (${reason}) - tu contraseña no se envió. Usa el puerto 993 (SSL/TLS) si el servidor lo ofrece.`,
+    `${host}は接続を暗号化しませんでした（${reason}）：パスワードは送信されていません。サーバーが対応している場合は、ポート993（SSL/TLS）を使ってください。`,
   );
 }
 
@@ -89,12 +87,37 @@ export function starttlsRefused(tr: Translator, host: string, reason: string): s
  * The step names and details the IMAP and SMTP reports share.
  */
 export const stepText = (tr: Translator) => ({
-  connect: tr.t('Connect + TLS handshake', 'Connexion + négociation TLS'),
+  connect: tr.t(
+    'Connect + TLS handshake',
+    'Connexion + négociation TLS',
+    'Verbinden + TLS-Handshake',
+    'Conectar + negociación TLS',
+    '接続 + TLSハンドシェイク',
+  ),
   connected: (host: string, port: number, tls: string) =>
-    tr.t(`Connected to ${host}:${port} over ${tls}`, `Connecté à ${host}:${port} en ${tls}`),
-  authenticate: (mech: string) => tr.t(`Authenticate (${mech})`, `Authentification (${mech})`),
+    tr.t(
+      `Connected to ${host}:${port} over ${tls}`,
+      `Connecté à ${host}:${port} en ${tls}`,
+      `Verbunden mit ${host}:${port} über ${tls}`,
+      `Conectado a ${host}:${port} mediante ${tls}`,
+      `${tls}で${host}:${port}に接続しました`,
+    ),
+  authenticate: (mech: string) =>
+    tr.t(
+      `Authenticate (${mech})`,
+      `Authentification (${mech})`,
+      `Authentifizieren (${mech})`,
+      `Autenticar (${mech})`,
+      `認証（${mech}）`,
+    ),
   authenticated: (user: string) =>
-    tr.t(`Authenticated as ${user}`, `Authentifié en tant que ${user}`),
+    tr.t(
+      `Authenticated as ${user}`,
+      `Authentifié en tant que ${user}`,
+      `Authentifiziert als ${user}`,
+      `Autenticado como ${user}`,
+      `${user}として認証されました`,
+    ),
 });
 
 /**
@@ -103,7 +126,21 @@ export const stepText = (tr: Translator) => ({
  */
 function failureReason(steps: TestStep[], tr: Translator): string {
   const s = [...steps].reverse().find((x) => !x.ok);
-  return s ? `${s.label}: ${s.detail}` : tr.t('unknown error', 'erreur inconnue');
+  return s
+    ? tr.t(
+        `${s.label}: ${s.detail}`,
+        `${s.label} : ${s.detail}`,
+        `${s.label}: ${s.detail}`,
+        `${s.label}: ${s.detail}`,
+        `${s.label}：${s.detail}`,
+      )
+    : tr.t(
+        'unknown error',
+        'erreur inconnue',
+        'unbekannter Fehler',
+        'error desconocido',
+        '不明なエラー',
+      );
 }
 
 /**
@@ -163,13 +200,23 @@ async function attempt(
   try {
     await dns.lookup(host);
   } catch (e: any) {
+    const reason = errText(e);
     steps.push(
       step(
-        tr.t('Resolve host', 'Résoudre le nom du serveur'),
+        tr.t(
+          'Resolve host',
+          'Résoudre le nom du serveur',
+          'Host auflösen',
+          'Resolver el host',
+          'ホスト名の解決',
+        ),
         false,
         tr.t(
-          `cannot resolve ${host}: ${errText(e)}`,
-          `impossible de résoudre ${host} : ${errText(e)}`,
+          `cannot resolve ${host}: ${reason}`,
+          `impossible de résoudre ${host} : ${reason}`,
+          `${host} kann nicht aufgelöst werden: ${reason}`,
+          `no se puede resolver ${host}: ${reason}`,
+          `${host}の名前を解決できません：${reason}`,
         ),
       ),
     );
@@ -211,7 +258,23 @@ async function attempt(
     const code = String(e?.code ?? '');
     if (TCP_CODES.has(code)) {
       steps.push(
-        step(tr.t('Connect (TCP)', 'Connexion (TCP)'), false, `${host}:${port}: ${detail}`),
+        step(
+          tr.t(
+            'Connect (TCP)',
+            'Connexion (TCP)',
+            'Verbinden (TCP)',
+            'Conectar (TCP)',
+            '接続（TCP）',
+          ),
+          false,
+          tr.t(
+            `${host}:${port}: ${detail}`,
+            `${host}:${port} : ${detail}`,
+            `${host}:${port}: ${detail}`,
+            `${host}:${port}: ${detail}`,
+            `${host}:${port}：${detail}`,
+          ),
+        ),
       );
     } else steps.push(step(txt.connect, false, detail));
     throw new ConnectFailure(failureReason(steps, tr), TRANSIENT_CODES.has(code) || !code);
@@ -293,10 +356,19 @@ function detectTier(caps: string[], tr: Translator): TierInfo {
   if (hasCap(caps, 'QRESYNC')) {
     return {
       tier: 1,
-      label: tr.t('Tier 1 - QRESYNC', 'Niveau 1 - QRESYNC'),
+      label: tr.t(
+        'Tier 1 - QRESYNC',
+        'Niveau 1 - QRESYNC',
+        'Stufe 1 - QRESYNC',
+        'Nivel 1 - QRESYNC',
+        'レベル1：QRESYNC',
+      ),
       detail: tr.t(
         'Flag changes and expunges (VANISHED) arrive in one round trip.',
         "Les changements d'indicateurs et les suppressions (VANISHED) arrivent en un seul aller-retour.",
+        'Flag-Änderungen und Löschungen (VANISHED) kommen in einer einzigen Abfrage an.',
+        'Los cambios de marcas y las eliminaciones (VANISHED) llegan en un solo viaje de ida y vuelta.',
+        'フラグの変更と削除（VANISHED）が1回の往復で届きます。',
       ),
       listStatus,
     };
@@ -304,20 +376,38 @@ function detectTier(caps: string[], tr: Translator): TierInfo {
   if (hasCap(caps, 'CONDSTORE')) {
     return {
       tier: 2,
-      label: tr.t('Tier 2 - CONDSTORE', 'Niveau 2 - CONDSTORE'),
+      label: tr.t(
+        'Tier 2 - CONDSTORE',
+        'Niveau 2 - CONDSTORE',
+        'Stufe 2 - CONDSTORE',
+        'Nivel 2 - CONDSTORE',
+        'レベル2：CONDSTORE',
+      ),
       detail: tr.t(
         'Incremental flag sync via CHANGEDSINCE; expunges need a separate UID SEARCH.',
         'Synchronisation incrémentale des indicateurs par CHANGEDSINCE; les suppressions demandent un UID SEARCH à part.',
+        'Inkrementelle Flag-Synchronisierung über CHANGEDSINCE; Löschungen brauchen eine separate UID SEARCH.',
+        'Sincronización incremental de marcas mediante CHANGEDSINCE; las eliminaciones necesitan un UID SEARCH aparte.',
+        'CHANGEDSINCEによるフラグの差分同期です。削除には別途UID SEARCHが必要です。',
       ),
       listStatus,
     };
   }
   return {
     tier: 3,
-    label: tr.t('Tier 3 - baseline', 'Niveau 3 - de base'),
+    label: tr.t(
+      'Tier 3 - baseline',
+      'Niveau 3 - de base',
+      'Stufe 3 - Basis',
+      'Nivel 3 - básico',
+      'レベル3：基本',
+    ),
     detail: tr.t(
       'No CONDSTORE/QRESYNC: a full FLAGS fetch and diff.',
       'Ni CONDSTORE ni QRESYNC : tous les indicateurs (FLAGS) sont relus et comparés.',
+      'Kein CONDSTORE/QRESYNC: vollständiger FLAGS-Abruf und Abgleich.',
+      'Sin CONDSTORE/QRESYNC: se leen y comparan todas las FLAGS.',
+      'CONDSTORE/QRESYNCなし：FLAGSをすべて取得して比較します。',
     ),
     listStatus,
   };
@@ -351,7 +441,19 @@ export async function connectionTest(
   }
   const caps = capabilityList(client);
   const tier = detectTier(caps, tr);
-  steps.push(step(tr.t('Read CAPABILITY', 'Lire CAPABILITY'), true, caps.join(' ')));
+  steps.push(
+    step(
+      tr.t(
+        'Read CAPABILITY',
+        'Lire CAPABILITY',
+        'CAPABILITY lesen',
+        'Leer CAPABILITY',
+        'CAPABILITYを読み取り',
+      ),
+      true,
+      caps.join(' '),
+    ),
+  );
   await closeSession(client);
   return { ok: true, steps, tier };
 }

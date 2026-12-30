@@ -60,9 +60,9 @@ from the account dialog).
       <h2 {id}>{title}</h2>
       <button
         class="modal-close"
-        use:tip={context.t('Close', 'Fermer')}
+        use:tip={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}
         onclick={onclose}
-        aria-label={context.t('Close', 'Fermer')}>✕</button
+        aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
       >
     </div>
     <div class="modal-form">

@@ -60,7 +60,13 @@ async function messageOrThrow(context: ContextServer, id: number) {
   const loc = await repo.messageLocator(context, id);
   if (!loc)
     throw new Error(
-      context.t(`No message with id ${id}.`, `Aucun message avec l'identifiant ${id}.`),
+      context.t(
+        `No message with id ${id}.`,
+        `Aucun message avec l'identifiant ${id}.`,
+        `Keine Nachricht mit der ID ${id}.`,
+        `No hay ningún mensaje con el ID ${id}.`,
+        `ID${id}のメッセージはありません。`,
+      ),
     );
   return loc;
 }
@@ -76,7 +82,7 @@ export async function ensureRaw(context: ContextServer, id: number): Promise<Buf
   const loc = await messageOrThrow(context, id);
   const account = await accountOrThrow(context, loc.accountId);
   const raw = await withSession(context, account, (client) =>
-    fetchRaw(client, loc.mailbox, loc.uid),
+    fetchRaw(client, loc.mailbox, loc.uid, context),
   );
   const parsed = await parseBody(raw);
   await runInTransaction(context, (ctx) => repo.storeMessageBody(ctx, id, raw, parsed));
@@ -100,7 +106,13 @@ export async function messageBody(context: ContextServer, id: number) {
   const m = await repo.messageById(context, id);
   if (!m)
     throw new Error(
-      context.t(`No message with id ${id}.`, `Aucun message avec l'identifiant ${id}.`),
+      context.t(
+        `No message with id ${id}.`,
+        `Aucun message avec l'identifiant ${id}.`,
+        `Keine Nachricht mit der ID ${id}.`,
+        `No hay ningún mensaje con el ID ${id}.`,
+        `ID${id}のメッセージはありません。`,
+      ),
     );
   return m;
 }
@@ -122,7 +134,9 @@ export function messageSetRead(context: ContextServer, id: number, read: boolean
   return withMutationRail(async () => {
     const loc = await messageOrThrow(context, id);
     const account = await accountOrThrow(context, loc.accountId);
-    await withSession(context, account, (client) => storeSeen(client, loc.mailbox, loc.uid, read));
+    await withSession(context, account, (client) =>
+      storeSeen(client, loc.mailbox, loc.uid, read, context),
+    );
     const written = await repo.setMessageUnread(context, id, !read);
     if (written !== 1) throw new Error(`expected to update exactly 1 message, updated ${written}`);
     logInfo(
@@ -143,7 +157,13 @@ export function markFolderRead(context: ContextServer, role: string, accountId: 
     );
     if (!accounts.length) {
       throw new Error(
-        context.t('There is no account to mark read.', "Il n'y a aucun compte à marquer comme lu."),
+        context.t(
+          'There is no account to mark read.',
+          "Il n'y a aucun compte à marquer comme lu.",
+          'Es gibt kein Konto, das als gelesen markiert werden kann.',
+          'No hay ninguna cuenta que marcar como leída.',
+          '既読にするアカウントがありません。',
+        ),
       );
     }
     let total = 0;
@@ -198,18 +218,22 @@ async function moveToRole(context: ContextServer, id: number, targetRole: string
   const carry = await repo.messageCarry(context, id);
   const dest = await repo.folderByRole(context, loc.accountId, targetRole);
   if (!dest) {
+    const folderName = roleLabel(context, targetRole);
     throw new Error(
       context.t(
-        `This account has no ${roleLabel(context, targetRole)} folder yet - press Update to detect it first.`,
-        `Ce compte n'a pas encore de dossier ${roleLabel(context, targetRole)} - appuyez sur Mettre à jour pour le détecter.`,
+        `This account has no ${folderName} folder yet - press Update to detect it first.`,
+        `Ce compte n'a pas encore de dossier ${folderName} - appuyez sur Mettre à jour pour le détecter.`,
+        `Dieses Konto hat noch keinen Ordner „${folderName}“ - klicke zuerst auf „Aktualisieren“, um ihn zu erkennen.`,
+        `Esta cuenta aún no tiene carpeta ${folderName} - pulsa Actualizar para detectarla primero.`,
+        `このアカウントにはまだ${folderName}フォルダーがありません：先に「更新」を押して検出してください。`,
       ),
     );
   }
   const destUidValidity = await repo.folderUidValidity(context, dest.id);
   const destKnown = new Set(await repo.folderUids(context, dest.id));
   const pass = await withSession(context, account, async (client) => {
-    await moveMessage(client, loc.mailbox, loc.uid, dest.name);
-    return syncFolder(client, dest.name, destUidValidity, destKnown);
+    await moveMessage(client, loc.mailbox, loc.uid, dest.name, context);
+    return syncFolder(client, dest.name, destUidValidity, destKnown, context);
   });
   const parsed = carry?.raw ? await parseBody(carry.raw) : null;
   await runInTransaction(context, async (ctx) => {
@@ -237,7 +261,9 @@ export function messageDelete(context: ContextServer, id: number) {
       return;
     }
     const account = await accountOrThrow(context, loc.accountId);
-    await withSession(context, account, (client) => deleteMessage(client, loc.mailbox, loc.uid));
+    await withSession(context, account, (client) =>
+      deleteMessage(client, loc.mailbox, loc.uid, context),
+    );
     await repo.deleteMessageRow(context, id);
     logInfo('messages', `permanently deleted message #${id} (uid ${loc.uid})`);
   });
@@ -253,7 +279,13 @@ export function messageMove(context: ContextServer, id: number, role: string) {
     const loc = await messageOrThrow(context, id);
     if (role === loc.role) {
       throw new Error(
-        context.t('The message is already in that folder.', 'Le message est déjà dans ce dossier.'),
+        context.t(
+          'The message is already in that folder.',
+          'Le message est déjà dans ce dossier.',
+          'Die Nachricht ist bereits in diesem Ordner.',
+          'El mensaje ya está en esa carpeta.',
+          'メッセージはすでにそのフォルダーにあります。',
+        ),
       );
     }
     // Marking a sender Spam proves the implicit "I emailed them" trust was
@@ -276,10 +308,14 @@ export function messageMove(context: ContextServer, id: number, role: string) {
 export function folderEmpty(context: ContextServer, role: string, accountId: number | null) {
   return withMutationRail(async () => {
     if (!['trash', 'spam', 'sent'].includes(role)) {
+      const folderName = roleLabel(context, role);
       throw new Error(
         context.t(
-          `The ${roleLabel(context, role)} folder cannot be emptied.`,
-          `Le dossier ${roleLabel(context, role)} ne peut pas être vidé.`,
+          `The ${folderName} folder cannot be emptied.`,
+          `Le dossier ${folderName} ne peut pas être vidé.`,
+          `Der Ordner „${folderName}“ kann nicht geleert werden.`,
+          `La carpeta ${folderName} no se puede vaciar.`,
+          `${folderName}フォルダーは空にできません。`,
         ),
       );
     }
@@ -287,7 +323,15 @@ export function folderEmpty(context: ContextServer, role: string, accountId: num
       (a) => accountId === null || a.id === accountId,
     );
     if (!accounts.length) {
-      throw new Error(context.t('There is no account to empty.', "Il n'y a aucun compte à vider."));
+      throw new Error(
+        context.t(
+          'There is no account to empty.',
+          "Il n'y a aucun compte à vider.",
+          'Es gibt kein Konto zum Leeren.',
+          'No hay ninguna cuenta que vaciar.',
+          '空にするアカウントがありません。',
+        ),
+      );
     }
     let total = 0;
     for (const account of accounts) {
@@ -304,6 +348,9 @@ export function folderEmpty(context: ContextServer, role: string, accountId: num
             context.t(
               `"${account.name}" has no Trash folder yet - press Update to detect it first.`,
               `« ${account.name} » n'a pas encore de Corbeille - appuyez sur Mettre à jour pour la détecter.`,
+              `„${account.name}“ hat noch keinen Papierkorb - klicke zuerst auf „Aktualisieren“, um ihn zu erkennen.`,
+              `“${account.name}” aún no tiene la carpeta “Papelera”: pulsa “Actualizar” para detectarla primero.`,
+              `「${account.name}」にはまだごみ箱フォルダーがありません：先に「更新」を押して検出してください。`,
             ),
           );
         }
@@ -311,8 +358,15 @@ export function folderEmpty(context: ContextServer, role: string, accountId: num
           const trashUidValidity = await repo.folderUidValidity(context, trash.id);
           const trashKnown = new Set(await repo.folderUids(context, trash.id));
           const [moved, pass] = await withSession(context, account, async (client) => {
-            const n = await moveMailbox(client, sent.name, trash.name);
-            return [n, await syncFolder(client, trash.name, trashUidValidity, trashKnown)] as const;
+            const n = await moveMailbox(client, sent.name, trash.name, context);
+            const pass = await syncFolder(
+              client,
+              trash.name,
+              trashUidValidity,
+              trashKnown,
+              context,
+            );
+            return [n, pass] as const;
           });
           await runInTransaction(context, async (ctx) => {
             await repo.clearFolder(ctx, sent.id);
@@ -329,7 +383,7 @@ export function folderEmpty(context: ContextServer, role: string, accountId: num
         const out: [number, number | string][] = [];
         for (const f of folders) {
           try {
-            out.push([f.id, await emptyMailbox(client, f.name)]);
+            out.push([f.id, await emptyMailbox(client, f.name, context)]);
           } catch (e) {
             out.push([f.id, errText(e)]);
           }
@@ -367,6 +421,9 @@ async function attachmentData(context: ContextServer, id: number): Promise<[stri
       context.t(
         'This message has not been downloaded yet.',
         "Ce message n'a pas encore été téléchargé.",
+        'Diese Nachricht wurde noch nicht heruntergeladen.',
+        'Este mensaje aún no se ha descargado.',
+        'このメッセージはまだダウンロードされていません。',
       ),
     );
   }
@@ -413,7 +470,13 @@ export async function attachmentsDownloadAll(
   const parts = await repo.attachmentPartsOf(context, messageId);
   if (!parts.length) {
     throw new Error(
-      context.t('This message has no attachments.', "Ce message n'a aucune pièce jointe."),
+      context.t(
+        'This message has no attachments.',
+        "Ce message n'a aucune pièce jointe.",
+        'Diese Nachricht hat keine Anhänge.',
+        'Este mensaje no tiene archivos adjuntos.',
+        'このメッセージには添付ファイルがありません。',
+      ),
     );
   }
   const raw = await repo.messageRaw(context, messageId);
@@ -422,6 +485,9 @@ export async function attachmentsDownloadAll(
       context.t(
         'This message has not been downloaded yet.',
         "Ce message n'a pas encore été téléchargé.",
+        'Diese Nachricht wurde noch nicht heruntergeladen.',
+        'Este mensaje aún no se ha descargado.',
+        'このメッセージはまだダウンロードされていません。',
       ),
     );
   }
@@ -449,6 +515,9 @@ export async function forwardAttachments(context: ContextServer, messageId: numb
       context.t(
         'This message has not been downloaded yet.',
         "Ce message n'a pas encore été téléchargé.",
+        'Diese Nachricht wurde noch nicht heruntergeladen.',
+        'Este mensaje aún no se ha descargado.',
+        'このメッセージはまだダウンロードされていません。',
       ),
     );
   }

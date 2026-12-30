@@ -123,21 +123,44 @@ dialog (Settings calls it on Esc).
 </script>
 
 <div class="a-set-head">
-  <h2>{context.t('Always moved to spam', 'Toujours déplacés vers les pourriels')}</h2>
+  <h2>
+    {context.t(
+      'Always moved to spam',
+      'Toujours déplacés vers les pourriels',
+      'Immer in den Spam-Ordner verschoben',
+      'Siempre movidos a Spam',
+      '常に迷惑メールに移動',
+    )}
+  </h2>
   <button class="pane-add" type="button" onclick={openNew}
-    >{context.t('+ Add blocked sender', '+ Ajouter un expéditeur bloqué')}</button
+    >{context.t(
+      '+ Add blocked sender',
+      '+ Ajouter un expéditeur bloqué',
+      '+ Blockierten Absender hinzufügen',
+      '+ Añadir remitente bloqueado',
+      '+ ブロックする差出人を追加',
+    )}</button
   >
 </div>
 <p class="a-help">
   {context.t(
     'New mail from these addresses or domains is automatically moved to spam (and marked read). Add a bare domain to block everyone at it.',
     "Le nouveau courrier de ces adresses ou domaines est automatiquement déplacé vers les pourriels (et marqué comme lu). Ajoutez un domaine seul pour bloquer tous ceux qui l'utilisent.",
+    'Neue E-Mails von diesen Adressen oder Domains werden automatisch in den Spam-Ordner verschoben (und als gelesen markiert). Gib nur die Domain ohne „name@“ an, um alle Absender dieser Domain zu blockieren.',
+    'El correo nuevo de estas direcciones o dominios se mueve automáticamente a Spam (y se marca como leído). Añade solo un dominio para bloquear a todos los de ese dominio.',
+    'これらのアドレスやドメインからの新着メールは、自動的に迷惑メールに移動されます（既読にもなります）。ドメインだけを追加すると、そのドメインのすべての差出人をブロックします。',
   )}
 </p>
 <div class="a-field">
   {#if blockedSenders.length === 0}
     <p class="a-empty">
-      {context.t('No blocked senders yet.', "Aucun expéditeur bloqué pour l'instant.")}
+      {context.t(
+        'No blocked senders yet.',
+        "Aucun expéditeur bloqué pour l'instant.",
+        'Noch keine blockierten Absender.',
+        'Aún no hay remitentes bloqueados.',
+        'ブロックした差出人はまだいません。',
+      )}
     </p>
   {:else}
     <ul class="account-list">
@@ -157,8 +180,9 @@ dialog (Settings calls it on Esc).
               e.stopPropagation();
               void removeRow(b);
             }}
-            use:tip={context.t('Remove', 'Retirer')}
-            aria-label={context.t('Remove', 'Retirer')}>{context.t('del', 'retirer')}</button
+            use:tip={context.t('Remove', 'Retirer', 'Entfernen', 'Quitar', '削除')}
+            aria-label={context.t('Remove', 'Retirer', 'Entfernen', 'Quitar', '削除')}
+            >{context.t('del', 'retirer', 'entfernen', 'quitar', '削除')}</button
           >
         </li>
       {/each}
@@ -172,29 +196,66 @@ dialog (Settings calls it on Esc).
   <SettingsDialog
     id="blocked-title"
     title={editing
-      ? context.t('Edit blocked sender', "Modifier l'expéditeur bloqué")
-      : context.t('New blocked sender', 'Nouvel expéditeur bloqué')}
+      ? context.t(
+          'Edit blocked sender',
+          "Modifier l'expéditeur bloqué",
+          'Blockierten Absender bearbeiten',
+          'Editar remitente bloqueado',
+          'ブロックした差出人を編集',
+        )
+      : context.t(
+          'New blocked sender',
+          'Nouvel expéditeur bloqué',
+          'Neuer blockierter Absender',
+          'Nuevo remitente bloqueado',
+          'ブロックする差出人の追加',
+        )}
     onclose={() => (modalOpen = false)}
   >
     <div class="field">
-      <label for="blocked-name">{context.t('Display name', 'Nom affiché')}</label>
+      <label for="blocked-name"
+        >{context.t(
+          'Display name',
+          'Nom affiché',
+          'Anzeigename',
+          'Nombre para mostrar',
+          '表示名',
+        )}</label
+      >
       <input
         id="blocked-name"
         type="text"
         use:focusIfEmpty
-        placeholder={context.t('e.g. Spam Co.', 'p. ex. Pourriel inc.')}
+        placeholder={context.t(
+          'e.g. Spam Co.',
+          'p. ex. Pourriel inc.',
+          'z. B. Spam GmbH',
+          'p. ej. Spam S.A.',
+          '例：スパム株式会社',
+        )}
         bind:value={newName}
         onkeydown={onEnterSave}
       />
     </div>
     <div class="field">
-      <label for="blocked-email">{context.t('Address or domain', 'Adresse ou domaine')}</label>
+      <label for="blocked-email"
+        >{context.t(
+          'Address or domain',
+          'Adresse ou domaine',
+          'Adresse oder Domain',
+          'Dirección o dominio',
+          'アドレスまたはドメイン',
+        )}</label
+      >
       <input
         id="blocked-email"
         type="text"
         placeholder={context.t(
           'spammer@example.com or example.com',
           'pourriel@example.com ou example.com',
+          'spammer@example.com oder example.com',
+          'spammer@example.com o example.com',
+          'spammer@example.comまたはexample.com',
         )}
         bind:value={newEmail}
         onkeydown={onEnterSave}
@@ -206,22 +267,25 @@ dialog (Settings calls it on Esc).
           >{context.t(
             'Remove this address from the block list?',
             'Retirer cette adresse de la liste de blocage?',
+            'Diese Adresse aus der Sperrliste entfernen?',
+            '¿Quitar esta dirección de la lista de bloqueados?',
+            'このアドレスをブロックリストから削除しますか？',
           )}</span
         >
         <button class="button btn-danger" onclick={() => void remove()}
-          >{context.t('Remove', 'Retirer')}</button
+          >{context.t('Remove', 'Retirer', 'Entfernen', 'Quitar', '削除')}</button
         >
         <button class="button btn-secondary" onclick={() => (confirmingDelete = false)}
-          >{context.t('Cancel', 'Annuler')}</button
+          >{context.t('Cancel', 'Annuler', 'Abbrechen', 'Cancelar', 'キャンセル')}</button
         >
       {:else}
         {#if editing}
           <button class="button btn-danger delete" onclick={() => (confirmingDelete = true)}
-            >{context.t('Remove', 'Retirer')}</button
+            >{context.t('Remove', 'Retirer', 'Entfernen', 'Quitar', '削除')}</button
           >
         {/if}
         <button class="button" disabled={!canSave} onclick={() => void save()}
-          >{context.t('Save', 'Enregistrer')}</button
+          >{context.t('Save', 'Enregistrer', 'Speichern', 'Guardar', '保存')}</button
         >
       {/if}
     {/snippet}
@@ -238,7 +302,7 @@ dialog (Settings calls it on Esc).
         const m = ctxMenu;
         ctxMenu = null;
         if (m) openEdit(m.blocked);
-      }}>{context.t('Edit', 'Modifier')}</button
+      }}>{context.t('Edit', 'Modifier', 'Bearbeiten', 'Editar', '編集')}</button
     >
   </ContextMenu>
 {/if}

@@ -40,15 +40,29 @@ modals in the app.
     class="modal"
     role="alertdialog"
     aria-modal="true"
-    aria-label={context.t('Something went wrong', 'Un problème est survenu')}
+    aria-label={context.t(
+      'Something went wrong',
+      'Un problème est survenu',
+      'Etwas ist schiefgelaufen',
+      'Algo salió mal',
+      '問題が発生しました',
+    )}
   >
     <header class="modal-head">
-      <h3 class="modal-title">{context.t('Something went wrong', 'Un problème est survenu')}</h3>
+      <h3 class="modal-title">
+        {context.t(
+          'Something went wrong',
+          'Un problème est survenu',
+          'Etwas ist schiefgelaufen',
+          'Algo salió mal',
+          '問題が発生しました',
+        )}
+      </h3>
       <button
         class="modal-close"
         type="button"
         onclick={onclose}
-        aria-label={context.t('Close', 'Fermer')}>✕</button
+        aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
       >
     </header>
 
@@ -57,7 +71,9 @@ modals in the app.
     </div>
 
     <footer class="modal-foot">
-      <button class="foot-btn" type="button" onclick={onclose}>{context.t('OK', 'OK')}</button>
+      <button class="foot-btn" type="button" onclick={onclose}
+        >{context.t('OK', 'OK', 'OK', 'Aceptar', 'OK')}</button
+      >
     </footer>
   </div>
 </div>

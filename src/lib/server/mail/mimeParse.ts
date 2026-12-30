@@ -13,6 +13,7 @@
 //==============================================================================
 
 import { simpleParser, type AddressObject, type ParsedMail } from 'mailparser';
+import type { Translator } from '../../common/translator';
 
 /**
  * One message's headers, ready to insert (see mailRepository.insertMessages).
@@ -124,9 +125,11 @@ function secs(d: Date | string | undefined | null): number {
 /**
  * Parse a fetched header block into the list columns. `hasAttachments` here is
  * a guess from the top-level Content-Type (the sync overrides it with the exact
- * BODYSTRUCTURE answer).
+ * BODYSTRUCTURE answer). `tr` words the placeholder subject of unreadable
+ * headers - stored with the row, so it stays in the language of the sync that
+ * first wrote it.
  */
-export async function parseHeaderBlock(raw: Buffer): Promise<NewMessage> {
+export async function parseHeaderBlock(raw: Buffer, tr: Translator): Promise<NewMessage> {
   let m: ParsedMail;
   try {
     m = await simpleParser(raw, {
@@ -143,7 +146,13 @@ export async function parseHeaderBlock(raw: Buffer): Promise<NewMessage> {
       recipients: [],
       cc: [],
       replyTo: '',
-      subject: '(unreadable headers)',
+      subject: tr.t(
+        '(unreadable headers)',
+        '(en-têtes illisibles)',
+        '(unlesbare Kopfzeilen)',
+        '(encabezados ilegibles)',
+        '（読み取れないヘッダー）',
+      ),
       internalDate: 0,
       sentDate: 0,
       unread: false,

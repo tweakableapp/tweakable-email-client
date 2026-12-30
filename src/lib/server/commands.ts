@@ -196,9 +196,9 @@ export const COMMANDS: Record<string, Handler> = {
     const [bytes, name] = await decodeImageSource(c, str(a.url));
     return { token: stashImage(bytes), name };
   },
-  image_save: (_c, a) => {
+  image_save: (c, a) => {
     const target = absPath(a.path);
-    fs.writeFileSync(target, takeImage(str(a.token)));
+    fs.writeFileSync(target, takeImage(c, str(a.token)));
     logInfo('image', 'saved an image');
     return target;
   },

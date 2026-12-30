@@ -151,13 +151,46 @@
 
   /**
    * Font / size pickers (a "" value = clear, i.e. back to the document
-   * default).
+   * default). Each font's name in every language (as word processors name the
+   * generic families).
    */
   const FONT_FAMILIES = [
-    { key: '', label: 'fontDefault', stack: null },
-    { key: 'sans', label: 'Sans-serif', stack: 'Arial, Helvetica, sans-serif' },
-    { key: 'serif', label: 'Serif', stack: "Georgia, 'Times New Roman', serif" },
-    { key: 'mono', label: 'Monospace', stack: "'Courier New', monospace" },
+    {
+      key: '',
+      en: 'Default font',
+      fr: 'Police par défaut',
+      de: 'Standardschrift',
+      es: 'Fuente predeterminada',
+      ja: '既定のフォント',
+      stack: null,
+    },
+    {
+      key: 'sans',
+      en: 'Sans-serif',
+      fr: 'Sans empattement',
+      de: 'Serifenlos',
+      es: 'Sin serifa',
+      ja: 'ゴシック体',
+      stack: 'Arial, Helvetica, sans-serif',
+    },
+    {
+      key: 'serif',
+      en: 'Serif',
+      fr: 'Avec empattement',
+      de: 'Mit Serifen',
+      es: 'Con serifa',
+      ja: '明朝体',
+      stack: "Georgia, 'Times New Roman', serif",
+    },
+    {
+      key: 'mono',
+      en: 'Monospace',
+      fr: 'Chasse fixe',
+      de: 'Feste Breite',
+      es: 'Monoespaciada',
+      ja: '等幅',
+      stack: "'Courier New', monospace",
+    },
   ];
   const FONT_SIZES = ['', '10px', '13px', '16px', '18px', '24px', '32px'];
   let fontFamily = $state('');
@@ -559,6 +592,9 @@
       imageError = context.t(
         "That image type isn't supported. Use PNG, JPEG, GIF or WebP.",
         "Ce type d'image n'est pas pris en charge. Utilisez PNG, JPEG, GIF ou WebP.",
+        'Dieser Bildtyp wird nicht unterstützt. Verwende PNG, JPEG, GIF oder WebP.',
+        'Ese tipo de imagen no es compatible. Usa PNG, JPEG, GIF o WebP.',
+        'その画像の種類には対応していません。PNG、JPEG、GIF、WebPを使ってください。',
       );
       return;
     }
@@ -569,6 +605,9 @@
       imageError = context.t(
         'Could not read that image file.',
         'Impossible de lire ce fichier image.',
+        'Diese Bilddatei konnte nicht gelesen werden.',
+        'No se pudo leer ese archivo de imagen.',
+        'その画像ファイルを読み取れませんでした。',
       );
       return;
     }
@@ -702,6 +741,9 @@
       imageError = context.t(
         'Some dropped files were skipped - only PNG, JPEG, GIF and WebP images can be added.',
         'Certains fichiers déposés ont été ignorés - seules les images PNG, JPEG, GIF et WebP peuvent être ajoutées.',
+        'Einige abgelegte Dateien wurden übersprungen - nur PNG-, JPEG-, GIF- und WebP-Bilder können hinzugefügt werden.',
+        'Se omitieron algunos archivos soltados - solo se pueden añadir imágenes PNG, JPEG, GIF y WebP.',
+        'ドロップしたファイルの一部はスキップされました：追加できるのはPNG、JPEG、GIF、WebPの画像だけです。',
       );
     }
     syncHtml();
@@ -746,7 +788,13 @@
     class="toolbar"
     bind:this={toolbarEl}
     role="toolbar"
-    aria-label={context.t('New message', 'Nouveau message')}
+    aria-label={context.t(
+      'New message',
+      'Nouveau message',
+      'Neue Nachricht',
+      'Nuevo mensaje',
+      '新規メッセージ',
+    )}
   >
     <!-- Marks -->
     <button
@@ -754,7 +802,7 @@
       class="tb-btn"
       class:active={active.B}
       aria-pressed={active.B}
-      use:tip={context.t('Bold', 'Gras')}
+      use:tip={context.t('Bold', 'Gras', 'Fett', 'Negrita', '太字')}
       onclick={() => toggleMark('B')}><span class="glyph bold">B</span></button
     >
     <button
@@ -762,7 +810,7 @@
       class="tb-btn"
       class:active={active.I}
       aria-pressed={active.I}
-      use:tip={context.t('Italic', 'Italique')}
+      use:tip={context.t('Italic', 'Italique', 'Kursiv', 'Cursiva', '斜体')}
       onclick={() => toggleMark('I')}><span class="glyph italic">I</span></button
     >
     <button
@@ -770,7 +818,7 @@
       class="tb-btn"
       class:active={active.U}
       aria-pressed={active.U}
-      use:tip={context.t('Underline', 'Souligné')}
+      use:tip={context.t('Underline', 'Souligné', 'Unterstrichen', 'Subrayado', '下線')}
       onclick={() => toggleMark('U')}><span class="glyph underline">U</span></button
     >
     <button
@@ -778,7 +826,7 @@
       class="tb-btn"
       class:active={active.S}
       aria-pressed={active.S}
-      use:tip={context.t('Strikethrough', 'Barré')}
+      use:tip={context.t('Strikethrough', 'Barré', 'Durchgestrichen', 'Tachado', '取り消し線')}
       onclick={() => toggleMark('S')}><span class="glyph strike">S</span></button
     >
     <button
@@ -786,7 +834,7 @@
       class="tb-btn"
       class:active={active.SUB}
       aria-pressed={active.SUB}
-      use:tip={context.t('Subscript', 'Indice')}
+      use:tip={context.t('Subscript', 'Indice', 'Tiefgestellt', 'Subíndice', '下付き')}
       onclick={() => toggleMark('SUB')}><span class="glyph">x<sub>2</sub></span></button
     >
     <button
@@ -794,7 +842,7 @@
       class="tb-btn"
       class:active={active.SUP}
       aria-pressed={active.SUP}
-      use:tip={context.t('Superscript', 'Exposant')}
+      use:tip={context.t('Superscript', 'Exposant', 'Hochgestellt', 'Superíndice', '上付き')}
       onclick={() => toggleMark('SUP')}><span class="glyph">x<sup>2</sup></span></button
     >
     <button
@@ -802,7 +850,7 @@
       class="tb-btn"
       class:active={active.CODE}
       aria-pressed={active.CODE}
-      use:tip={context.t('Code', 'Code')}
+      use:tip={context.t('Code', 'Code', 'Code', 'Código', 'コード')}
       onclick={() => toggleMark('CODE')}><span class="glyph mono">&lt;/&gt;</span></button
     >
 
@@ -813,8 +861,20 @@
       type="button"
       class="tb-btn"
       class:active={prompting === 'link'}
-      use:tip={context.t('Insert link', 'Insérer un lien')}
-      aria-label={context.t('Insert link', 'Insérer un lien')}
+      use:tip={context.t(
+        'Insert link',
+        'Insérer un lien',
+        'Link einfügen',
+        'Insertar enlace',
+        'リンクを挿入',
+      )}
+      aria-label={context.t(
+        'Insert link',
+        'Insérer un lien',
+        'Link einfügen',
+        'Insertar enlace',
+        'リンクを挿入',
+      )}
       onclick={startLinkPrompt}
     >
       <svg
@@ -833,8 +893,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Remove link', 'Retirer le lien')}
-      aria-label={context.t('Remove link', 'Retirer le lien')}
+      use:tip={context.t(
+        'Remove link',
+        'Retirer le lien',
+        'Link entfernen',
+        'Quitar enlace',
+        'リンクを削除',
+      )}
+      aria-label={context.t(
+        'Remove link',
+        'Retirer le lien',
+        'Link entfernen',
+        'Quitar enlace',
+        'リンクを削除',
+      )}
       onclick={() => run((e) => e.removeLink())}
     >
       <svg
@@ -854,8 +926,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Insert image', 'Insérer une image')}
-      aria-label={context.t('Insert image', 'Insérer une image')}
+      use:tip={context.t(
+        'Insert image',
+        'Insérer une image',
+        'Bild einfügen',
+        'Insertar imagen',
+        '画像を挿入',
+      )}
+      aria-label={context.t(
+        'Insert image',
+        'Insérer une image',
+        'Bild einfügen',
+        'Insertar imagen',
+        '画像を挿入',
+      )}
       onclick={pickImage}
     >
       <svg
@@ -875,8 +959,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Insert emoji', 'Insérer un émoji')}
-      aria-label={context.t('Insert emoji', 'Insérer un émoji')}
+      use:tip={context.t(
+        'Insert emoji',
+        'Insérer un émoji',
+        'Emoji einfügen',
+        'Insertar emoji',
+        '絵文字を挿入',
+      )}
+      aria-label={context.t(
+        'Insert emoji',
+        'Insérer un émoji',
+        'Emoji einfügen',
+        'Insertar emoji',
+        '絵文字を挿入',
+      )}
       onclick={openEmoji}
     >
       <svg
@@ -899,8 +995,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Bulleted list', 'Liste à puces')}
-      aria-label={context.t('Bulleted list', 'Liste à puces')}
+      use:tip={context.t(
+        'Bulleted list',
+        'Liste à puces',
+        'Aufzählung',
+        'Lista con viñetas',
+        '箇条書き',
+      )}
+      aria-label={context.t(
+        'Bulleted list',
+        'Liste à puces',
+        'Aufzählung',
+        'Lista con viñetas',
+        '箇条書き',
+      )}
       onclick={() => run((e) => e.makeUnorderedList())}
     >
       <svg
@@ -922,8 +1030,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Numbered list', 'Liste numérotée')}
-      aria-label={context.t('Numbered list', 'Liste numérotée')}
+      use:tip={context.t(
+        'Numbered list',
+        'Liste numérotée',
+        'Nummerierte Liste',
+        'Lista numerada',
+        '番号付きリスト',
+      )}
+      aria-label={context.t(
+        'Numbered list',
+        'Liste numérotée',
+        'Nummerierte Liste',
+        'Lista numerada',
+        '番号付きリスト',
+      )}
       onclick={() => run((e) => e.makeOrderedList())}
     >
       <svg
@@ -945,8 +1065,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Remove list', 'Retirer la liste')}
-      aria-label={context.t('Remove list', 'Retirer la liste')}
+      use:tip={context.t(
+        'Remove list',
+        'Retirer la liste',
+        'Liste entfernen',
+        'Quitar lista',
+        'リストを解除',
+      )}
+      aria-label={context.t(
+        'Remove list',
+        'Retirer la liste',
+        'Liste entfernen',
+        'Quitar lista',
+        'リストを解除',
+      )}
       onclick={() => run((e) => e.removeList())}
     >
       <svg
@@ -965,8 +1097,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Decrease indent', 'Diminuer le retrait')}
-      aria-label={context.t('Decrease indent', 'Diminuer le retrait')}
+      use:tip={context.t(
+        'Decrease indent',
+        'Diminuer le retrait',
+        'Einzug verkleinern',
+        'Reducir sangría',
+        'インデントを減らす',
+      )}
+      aria-label={context.t(
+        'Decrease indent',
+        'Diminuer le retrait',
+        'Einzug verkleinern',
+        'Reducir sangría',
+        'インデントを減らす',
+      )}
       onclick={() => run((e) => e.decreaseListLevel())}
     >
       <svg
@@ -985,8 +1129,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Increase indent', 'Augmenter le retrait')}
-      aria-label={context.t('Increase indent', 'Augmenter le retrait')}
+      use:tip={context.t(
+        'Increase indent',
+        'Augmenter le retrait',
+        'Einzug vergrößern',
+        'Aumentar sangría',
+        'インデントを増やす',
+      )}
+      aria-label={context.t(
+        'Increase indent',
+        'Augmenter le retrait',
+        'Einzug vergrößern',
+        'Aumentar sangría',
+        'インデントを増やす',
+      )}
       onclick={() => run((e) => e.increaseListLevel())}
     >
       <svg
@@ -1009,8 +1165,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Increase quote level', 'Augmenter le niveau de citation')}
-      aria-label={context.t('Increase quote level', 'Augmenter le niveau de citation')}
+      use:tip={context.t(
+        'Increase quote level',
+        'Augmenter le niveau de citation',
+        'Zitatebene erhöhen',
+        'Aumentar nivel de cita',
+        '引用レベルを上げる',
+      )}
+      aria-label={context.t(
+        'Increase quote level',
+        'Augmenter le niveau de citation',
+        'Zitatebene erhöhen',
+        'Aumentar nivel de cita',
+        '引用レベルを上げる',
+      )}
       onclick={() => run((e) => e.increaseQuoteLevel())}
     >
       <svg
@@ -1028,8 +1196,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Decrease quote level', 'Diminuer le niveau de citation')}
-      aria-label={context.t('Decrease quote level', 'Diminuer le niveau de citation')}
+      use:tip={context.t(
+        'Decrease quote level',
+        'Diminuer le niveau de citation',
+        'Zitatebene verringern',
+        'Reducir nivel de cita',
+        '引用レベルを下げる',
+      )}
+      aria-label={context.t(
+        'Decrease quote level',
+        'Diminuer le niveau de citation',
+        'Zitatebene verringern',
+        'Reducir nivel de cita',
+        '引用レベルを下げる',
+      )}
       onclick={() => run((e) => e.decreaseQuoteLevel())}
     >
       <svg
@@ -1052,8 +1232,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Align left', 'Aligner à gauche')}
-      aria-label={context.t('Align left', 'Aligner à gauche')}
+      use:tip={context.t(
+        'Align left',
+        'Aligner à gauche',
+        'Linksbündig',
+        'Alinear a la izquierda',
+        '左揃え',
+      )}
+      aria-label={context.t(
+        'Align left',
+        'Aligner à gauche',
+        'Linksbündig',
+        'Alinear a la izquierda',
+        '左揃え',
+      )}
       onclick={() => run((e) => e.setTextAlignment('left'))}
     >
       <svg
@@ -1071,8 +1263,8 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Align center', 'Centrer')}
-      aria-label={context.t('Align center', 'Centrer')}
+      use:tip={context.t('Align center', 'Centrer', 'Zentriert', 'Centrar', '中央揃え')}
+      aria-label={context.t('Align center', 'Centrer', 'Zentriert', 'Centrar', '中央揃え')}
       onclick={() => run((e) => e.setTextAlignment('center'))}
     >
       <svg
@@ -1090,8 +1282,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Align right', 'Aligner à droite')}
-      aria-label={context.t('Align right', 'Aligner à droite')}
+      use:tip={context.t(
+        'Align right',
+        'Aligner à droite',
+        'Rechtsbündig',
+        'Alinear a la derecha',
+        '右揃え',
+      )}
+      aria-label={context.t(
+        'Align right',
+        'Aligner à droite',
+        'Rechtsbündig',
+        'Alinear a la derecha',
+        '右揃え',
+      )}
       onclick={() => run((e) => e.setTextAlignment('right'))}
     >
       <svg
@@ -1109,8 +1313,8 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Justify', 'Justifier')}
-      aria-label={context.t('Justify', 'Justifier')}
+      use:tip={context.t('Justify', 'Justifier', 'Blocksatz', 'Justificar', '両端揃え')}
+      aria-label={context.t('Justify', 'Justifier', 'Blocksatz', 'Justificar', '両端揃え')}
       onclick={() => run((e) => e.setTextAlignment('justify'))}
     >
       <svg
@@ -1133,29 +1337,55 @@
       class="tb-select"
       bind:value={fontFamily}
       onchange={applyFontFamily}
-      aria-label={context.t('Font', 'Police')}
+      aria-label={context.t('Font', 'Police', 'Schriftart', 'Fuente', 'フォント')}
     >
       {#each FONT_FAMILIES as f (f.key)}
-        <option value={f.key}
-          >{f.key === '' ? context.t('Default font', 'Police par défaut') : f.label}</option
-        >
+        <option value={f.key}>{context.t(f.en, f.fr, f.de, f.es, f.ja)}</option>
       {/each}
     </select>
     <select
       class="tb-select size"
       bind:value={fontSize}
       onchange={applyFontSize}
-      aria-label={context.t('Size', 'Taille')}
+      aria-label={context.t('Size', 'Taille', 'Größe', 'Tamaño', 'サイズ')}
     >
       {#each FONT_SIZES as s (s)}
-        <option value={s}>{s === '' ? context.t('Default size', 'Taille par défaut') : s}</option>
+        <option value={s}
+          >{s === ''
+            ? context.t(
+                'Default size',
+                'Taille par défaut',
+                'Standardgröße',
+                'Tamaño predeterminado',
+                '既定のサイズ',
+              )
+            : s}</option
+        >
       {/each}
     </select>
-    <label class="tb-color" use:tip={context.t('Text color', 'Couleur du texte')}>
+    <label
+      class="tb-color"
+      use:tip={context.t(
+        'Text color',
+        'Couleur du texte',
+        'Textfarbe',
+        'Color del texto',
+        '文字の色',
+      )}
+    >
       <span class="swatch text" aria-hidden="true">A</span>
       <input type="color" oninput={(e) => run((ed) => ed.setTextColor(e.currentTarget.value))} />
     </label>
-    <label class="tb-color" use:tip={context.t('Highlight color', 'Couleur de surlignage')}>
+    <label
+      class="tb-color"
+      use:tip={context.t(
+        'Highlight color',
+        'Couleur de surlignage',
+        'Hervorhebungsfarbe',
+        'Color de resaltado',
+        '蛍光ペンの色',
+      )}
+    >
       <span class="swatch hl" aria-hidden="true">A</span>
       <input
         type="color"
@@ -1169,8 +1399,20 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Clear formatting', 'Effacer la mise en forme')}
-      aria-label={context.t('Clear formatting', 'Effacer la mise en forme')}
+      use:tip={context.t(
+        'Clear formatting',
+        'Effacer la mise en forme',
+        'Formatierung entfernen',
+        'Borrar formato',
+        '書式のクリア',
+      )}
+      aria-label={context.t(
+        'Clear formatting',
+        'Effacer la mise en forme',
+        'Formatierung entfernen',
+        'Borrar formato',
+        '書式のクリア',
+      )}
       onclick={() => run((e) => e.removeAllFormatting())}
     >
       <svg
@@ -1189,8 +1431,8 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Undo', 'Annuler')}
-      aria-label={context.t('Undo', 'Annuler')}
+      use:tip={context.t('Undo', 'Annuler', 'Rückgängig machen', 'Deshacer', '元に戻す')}
+      aria-label={context.t('Undo', 'Annuler', 'Rückgängig machen', 'Deshacer', '元に戻す')}
       onclick={() => run((e) => e.undo())}
     >
       <svg
@@ -1208,8 +1450,8 @@
     <button
       type="button"
       class="tb-btn"
-      use:tip={context.t('Redo', 'Rétablir')}
-      aria-label={context.t('Redo', 'Rétablir')}
+      use:tip={context.t('Redo', 'Rétablir', 'Wiederholen', 'Rehacer', 'やり直す')}
+      aria-label={context.t('Redo', 'Rétablir', 'Wiederholen', 'Rehacer', 'やり直す')}
       onclick={() => run((e) => e.redo())}
     >
       <svg
@@ -1237,15 +1479,21 @@
           class="zoom"
           tabindex="-1"
           disabled={zoom <= ZOOM_MIN}
-          use:tip={context.t('Zoom out', 'Zoom arrière')}
-          aria-label={context.t('Zoom out', 'Zoom arrière')}
+          use:tip={context.t('Zoom out', 'Zoom arrière', 'Verkleinern', 'Alejar', '縮小')}
+          aria-label={context.t('Zoom out', 'Zoom arrière', 'Verkleinern', 'Alejar', '縮小')}
           onclick={zoomOut}>−</button
         >
         <button
           type="button"
           class="zoom pct"
           tabindex="-1"
-          use:tip={context.t('Reset the zoom', 'Réinitialiser le zoom')}
+          use:tip={context.t(
+            'Reset the zoom',
+            'Réinitialiser le zoom',
+            'Zoom zurücksetzen',
+            'Restablecer el zoom',
+            'ズームをリセット',
+          )}
           onclick={zoomReset}>{Math.round(zoom * 100)}%</button
         >
         <button
@@ -1253,8 +1501,8 @@
           class="zoom"
           tabindex="-1"
           disabled={zoom >= ZOOM_MAX}
-          use:tip={context.t('Zoom in', 'Zoom avant')}
-          aria-label={context.t('Zoom in', 'Zoom avant')}
+          use:tip={context.t('Zoom in', 'Zoom avant', 'Vergrößern', 'Acercar', '拡大')}
+          aria-label={context.t('Zoom in', 'Zoom avant', 'Vergrößern', 'Acercar', '拡大')}
           onclick={zoomIn}>+</button
         >
       </div>
@@ -1278,7 +1526,15 @@
           d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"
         />
       </svg>
-      <span>{context.t('Attach a file', 'Joindre un fichier')}</span>
+      <span
+        >{context.t(
+          'Attach a file',
+          'Joindre un fichier',
+          'Datei anhängen',
+          'Adjuntar un archivo',
+          'ファイルを添付',
+        )}</span
+      >
     </button>
   </div>
 
@@ -1299,7 +1555,7 @@
       <button
         type="button"
         onclick={() => (imageError = '')}
-        aria-label={context.t('Close', 'Fermer')}>✕</button
+        aria-label={context.t('Close', 'Fermer', 'Schließen', 'Cerrar', '閉じる')}>✕</button
       >
     </div>
   {/if}
@@ -1310,14 +1566,20 @@
         bind:this={urlInput}
         bind:value={urlValue}
         type="text"
-        placeholder={context.t('https://example.com', 'https://example.com')}
+        placeholder={context.t(
+          'https://example.com',
+          'https://example.com',
+          'https://example.com',
+          'https://example.com',
+          'https://example.com',
+        )}
         onkeydown={onUrlKeydown}
       />
       <button type="button" class="url-confirm" onclick={confirmPrompt}
-        >{context.t('Insert', 'Insérer')}</button
+        >{context.t('Insert', 'Insérer', 'Einfügen', 'Insertar', '挿入')}</button
       >
       <button type="button" class="url-cancel" onclick={closePrompt}
-        >{context.t('Cancel', 'Annuler')}</button
+        >{context.t('Cancel', 'Annuler', 'Abbrechen', 'Cancelar', 'キャンセル')}</button
       >
     </div>
   {/if}
@@ -1494,7 +1756,9 @@
 
   .tb-select {
     height: 28px;
-    max-width: 120px;
+    // Room for the longest "default" label (German, Spanish); a long font
+    // name is cut.
+    max-width: 150px;
     padding: 0 0.3rem;
     font-size: 0.78rem;
     // Match the toolbar fill so the pickers blend into the bar.
@@ -1505,7 +1769,7 @@
     cursor: pointer;
 
     &.size {
-      max-width: 90px;
+      max-width: 140px;
     }
   }
 

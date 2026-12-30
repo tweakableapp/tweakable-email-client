@@ -21,12 +21,16 @@
 // endpoint - a NAME resolving to a private IP is a known gap), a 25 MiB cap,
 // and images only (an `image/*` label OR bytes that sniff as one - CDNs
 // mislabel extensionless images as octet-stream).
+//
+// A `tr` argument (the request's context) words the errors: a "Save image" /
+// "Open image" shows them to the user.
 //==============================================================================
 
 import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { decodeDataUrl, inlineImage, inlineImageToken } from './inlineImages';
 import type { ContextServer } from '../context';
+import type { Translator } from '../../common/translator';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 /**
@@ -141,7 +145,7 @@ function extForMime(mime: string): string {
  * User-Agent. Throws a ProxyError when the request itself fails (DNS, TLS,
  * timeout); any HTTP status is returned.
  */
-async function request(url: URL, userAgent: string): Promise<Response> {
+async function request(tr: Translator, url: URL, userAgent: string): Promise<Response> {
   try {
     return await fetch(url, {
       headers: {
@@ -157,7 +161,17 @@ async function request(url: URL, userAgent: string): Promise<Response> {
       signal: AbortSignal.timeout(30_000),
     });
   } catch (e: any) {
-    throw new ProxyError(502, `fetch failed for ${url}: ${e?.cause?.message ?? e?.message ?? e}`);
+    const reason = String(e?.cause?.message ?? e?.message ?? e);
+    throw new ProxyError(
+      502,
+      tr.t(
+        `fetch failed for ${url}: ${reason}`,
+        `échec du téléchargement de ${url} : ${reason}`,
+        `Abruf von ${url} fehlgeschlagen: ${reason}`,
+        `no se pudo descargar ${url}: ${reason}`,
+        `${url}の取得に失敗しました：${reason}`,
+      ),
+    );
   }
 }
 
@@ -175,30 +189,80 @@ function isHtml(res: Response): boolean {
  * ProxyError. A 403, or an HTML page in place of the image, is retried once
  * with an honest User-Agent (see APP_USER_AGENT).
  */
-export async function fetchImage(target: string): Promise<[Buffer, string]> {
+export async function fetchImage(tr: Translator, target: string): Promise<[Buffer, string]> {
   let url: URL;
   try {
     url = new URL(target);
   } catch {
-    throw new ProxyError(400, `bad url: ${target}`);
+    throw new ProxyError(
+      400,
+      tr.t(
+        `bad url: ${target}`,
+        `URL non valide : ${target}`,
+        `ungültige URL: ${target}`,
+        `URL no válida: ${target}`,
+        `無効なURL：${target}`,
+      ),
+    );
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new ProxyError(400, `refused scheme: ${url.protocol}`);
+  const scheme = url.protocol;
+  if (scheme !== 'http:' && scheme !== 'https:') {
+    throw new ProxyError(
+      400,
+      tr.t(
+        `refused scheme: ${scheme}`,
+        `schéma refusé : ${scheme}`,
+        `abgelehntes Schema: ${scheme}`,
+        `esquema rechazado: ${scheme}`,
+        `拒否されたスキーム：${scheme}`,
+      ),
+    );
   }
-  if (isBlockedHost(url.hostname)) throw new ProxyError(403, `blocked host: ${url.hostname}`);
-  let res = await request(url, BROWSER_USER_AGENT);
+  const host = url.hostname;
+  if (isBlockedHost(host))
+    throw new ProxyError(
+      403,
+      tr.t(
+        `blocked host: ${host}`,
+        `hôte bloqué : ${host}`,
+        `blockierter Host: ${host}`,
+        `host bloqueado: ${host}`,
+        `ブロックされたホスト：${host}`,
+      ),
+    );
+  let res = await request(tr, url, BROWSER_USER_AGENT);
   if (res.status === 403 || isHtml(res)) {
     await res.body?.cancel();
-    res = await request(url, APP_USER_AGENT);
+    res = await request(tr, url, APP_USER_AGENT);
   }
   // A redirect could land on a private host: check the final URL too.
   try {
     if (res.url && isBlockedHost(new URL(res.url).hostname))
-      throw new ProxyError(403, 'blocked redirect');
+      throw new ProxyError(
+        403,
+        tr.t(
+          'blocked redirect',
+          'redirection bloquée',
+          'blockierte Weiterleitung',
+          'redirección bloqueada',
+          'ブロックされたリダイレクト',
+        ),
+      );
   } catch (e) {
     if (e instanceof ProxyError) throw e;
   }
-  if (!res.ok) throw new ProxyError(res.status, `upstream ${res.status} for ${url}`);
+  const status = res.status;
+  if (!res.ok)
+    throw new ProxyError(
+      status,
+      tr.t(
+        `the remote server answered ${status} for ${url}`,
+        `le serveur distant a répondu ${status} pour ${url}`,
+        `der entfernte Server antwortete mit ${status} für ${url}`,
+        `el servidor remoto respondió ${status} para ${url}`,
+        `${url}に対してリモートサーバーが${status}を返しました`,
+      ),
+    );
   const reader = res.body?.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -209,7 +273,16 @@ export async function fetchImage(target: string): Promise<[Buffer, string]> {
       total += value.length;
       if (total > MAX_BYTES) {
         await reader.cancel();
-        throw new ProxyError(413, `image too large at ${url}`);
+        throw new ProxyError(
+          413,
+          tr.t(
+            `image too large at ${url}`,
+            `image trop volumineuse à l'adresse ${url}`,
+            `Bild zu groß unter ${url}`,
+            `imagen demasiado grande en ${url}`,
+            `${url}の画像が大きすぎます`,
+          ),
+        );
       }
       chunks.push(value);
     }
@@ -217,7 +290,17 @@ export async function fetchImage(target: string): Promise<[Buffer, string]> {
   const bytes = Buffer.concat(chunks);
   const label = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
   const type = label.startsWith('image/') ? label : sniffImage(bytes);
-  if (!type) throw new ProxyError(415, `not an image (${label || 'no type'}) at ${url}`);
+  if (!type)
+    throw new ProxyError(
+      415,
+      tr.t(
+        `not an image (${label || 'no type'}) at ${url}`,
+        `pas une image (${label || 'aucun type'}) à l'adresse ${url}`,
+        `kein Bild (${label || 'kein Typ'}) unter ${url}`,
+        `no es una imagen (${label || 'sin tipo'}) en ${url}`,
+        `${url}は画像ではありません（${label || '種類なし'}）`,
+      ),
+    );
   return [bytes, type];
 }
 
@@ -245,7 +328,7 @@ export async function decodeImageSource(
   src: string,
 ): Promise<[Buffer, string]> {
   if (src.startsWith('data:')) {
-    const [bytes, mime] = decodeDataUrl(src);
+    const [bytes, mime] = decodeDataUrl(context, src);
     return [bytes, `image.${extForMime(mime)}`];
   }
   const inlineToken = inlineImageToken(src);
@@ -256,6 +339,9 @@ export async function decodeImageSource(
         context.t(
           'The image is no longer available: open the message again.',
           "L'image n'est plus disponible : rouvrez le message.",
+          'Das Bild ist nicht mehr verfügbar: Öffne die Nachricht erneut.',
+          'La imagen ya no está disponible: vuelve a abrir el mensaje.',
+          '画像はもう利用できません。メッセージを開き直してください。',
         ),
       );
     return [image.bytes, `image.${extForMime(image.type)}`];
@@ -265,9 +351,17 @@ export async function decodeImageSource(
     const u = new URL(src);
     if (u.pathname.endsWith('/api/imgproxy')) target = decodeProxyTarget(u.searchParams.get('u'));
   } catch {
-    throw new Error(`bad image url: ${src}`);
+    throw new Error(
+      context.t(
+        `bad image url: ${src}`,
+        `URL d'image non valide : ${src}`,
+        `ungültige Bild-URL: ${src}`,
+        `URL de imagen no válida: ${src}`,
+        `無効な画像URL：${src}`,
+      ),
+    );
   }
-  const [bytes, type] = await fetchImage(target);
+  const [bytes, type] = await fetchImage(context, target);
   const ext = extForMime(type);
   let name: string;
   try {
@@ -294,9 +388,18 @@ export function stashImage(bytes: Buffer): string {
   return token;
 }
 
-export function takeImage(token: string): Buffer {
+export function takeImage(tr: Translator, token: string): Buffer {
   const p = pending.get(token);
-  if (!p) throw new Error('the image is no longer available - try again');
+  if (!p)
+    throw new Error(
+      tr.t(
+        'the image is no longer available - try again',
+        "l'image n'est plus disponible - réessayez",
+        'das Bild ist nicht mehr verfügbar - versuche es erneut',
+        'la imagen ya no está disponible; inténtalo de nuevo',
+        '画像はもう利用できません。もう一度お試しください',
+      ),
+    );
   pending.delete(token);
   return p.bytes;
 }
